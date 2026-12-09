@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Aci Nyorok</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ SKRIN UTAMA ============ -->
+<section id="s-home" class="screen show">
+  <svg class="maze-bg" aria-hidden="true" viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice">
+    <g fill="none" stroke="#7B8CFF" stroke-width="14" stroke-linecap="square">
+      <path d="M20 60 H200 V160 H80 V300"/><path d="M300 30 V130 H480 V250 H360"/>
+      <path d="M560 60 H760 V180 H640 V330"/><path d="M180 360 H420 V300"/><path d="M520 380 V300 H700"/>
+    </g>
+  </svg>
+  <div class="home-wrap">
+    <div class="home-left">
+      <div class="kicker">SOROK-SOROK 3D · 1–4 PEMAIN</div>
+      <h1 class="logo">Aci<br>Nyorok</h1>
+      <p class="lead">Seorang Pencari, yang lain menyorok. Duduk di sebalik kotak, dengar tapak kaki makin dekat… muncul di skrin Pencari, kalah!</p>
+      <svg class="home-chars" aria-hidden="true" viewBox="0 0 300 150">
+        <ellipse cx="150" cy="142" rx="140" ry="8" fill="#0A0F24"/>
+        <g><rect x="14" y="62" width="52" height="76" rx="22" fill="#FF7A59"/><circle cx="40" cy="52" r="24" fill="#FF7A59"/><circle cx="32" cy="50" r="4.5" fill="#0F1530"/><circle cx="48" cy="50" r="4.5" fill="#0F1530"/></g>
+        <g><rect x="84" y="46" width="56" height="92" rx="24" fill="#C6F432"/><circle cx="112" cy="36" r="26" fill="#C6F432"/><rect x="94" y="27" width="36" height="11" rx="5.5" fill="#0F1530"/></g>
+        <g><rect x="160" y="56" width="56" height="82" rx="24" fill="#6EC8FF"/><circle cx="188" cy="44" r="25" fill="#6EC8FF"/><circle cx="180" cy="42" r="4.5" fill="#0F1530"/><circle cx="196" cy="42" r="4.5" fill="#0F1530"/></g>
+        <g><rect x="234" y="70" width="52" height="68" rx="22" fill="#C79BFF"/><circle cx="260" cy="60" r="23" fill="#C79BFF"/><circle cx="252" cy="58" r="4.5" fill="#0F1530"/><circle cx="268" cy="58" r="4.5" fill="#0F1530"/></g>
+      </svg>
+    </div>
+    <div class="home-right">
+      <button class="btn primary big" id="b-play">MAIN SEKARANG</button>
+      <button class="btn" id="b-join">Sertai Bilik</button>
+      <button class="btn" id="b-help">Cara Main</button>
+      <div class="toggles">
+        <button class="chip" id="b-sound">Bunyi: Hidup</button>
+        <button class="chip" id="b-vib">Getaran: Hidup</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SETUP PEMAIN ============ -->
+<section id="s-setup" class="screen">
+  <div class="panel">
+    <div class="topbar"><button class="back" data-back="s-home" aria-label="Kembali">‹</button><div><div class="step">Langkah 1 / 2</div><h2>Berapa orang main?</h2></div></div>
+    <div class="cols">
+      <div class="col">
+        <div class="count-grid" id="counts"></div>
+        <div class="label" id="lbl-conn">SAMBUNGAN</div>
+        <div class="seg" id="conns"></div>
+      </div>
+      <div class="col">
+        <div class="label">SIAPA JADI PENCARI?</div>
+        <div class="seg" id="roles"></div>
+        <div class="label row"><span>SAIZ MAP (CUSTOM)</span><span id="size-hint" class="muted"></span></div>
+        <div class="stepper">
+          <button class="btn sq" id="sz-dec" aria-label="Kecilkan map">−</button>
+          <div class="size-val" id="size-val"></div>
+          <button class="btn sq" id="sz-inc" aria-label="Besarkan map">+</button>
+        </div>
+        <label class="slider">10<input type="range" id="sz-range" min="10" max="60" step="5" aria-label="Saiz map">60</label>
+      </div>
+    </div>
+    <div class="foot">
+      <div class="muted center" id="setup-summary"></div>
+      <button class="btn primary" id="b-to-char">SETERUSNYA: PILIH KARAKTER</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PILIH KARAKTER ============ -->
+<section id="s-char" class="screen">
+  <div class="panel">
+    <div class="topbar"><button class="back" id="char-back" aria-label="Kembali">‹</button><div><div class="step" id="char-step">Langkah 2 / 2</div><h2>Pilih Karakter</h2></div></div>
+    <div class="cols">
+      <div class="col">
+        <label class="namebox"><span class="label">NAMA ANDA</span>
+          <span class="inputwrap"><input id="name" maxlength="12" placeholder="Taip nama…" autocomplete="off"><span class="muted" id="name-count">0/12</span></span>
+        </label>
+        <div class="preview" id="preview">
+          <div class="pv-tag" id="pv-tag"></div>
+          <svg id="pv-svg" viewBox="0 0 160 200" aria-hidden="true">
+            <ellipse cx="80" cy="192" rx="60" ry="8" fill="#0F1530"/>
+            <rect id="pv-body" x="38" y="82" width="84" height="108" rx="36"/>
+            <rect x="38" y="82" width="30" height="108" rx="15" fill="#000" opacity="0.12"/>
+            <circle id="pv-head" cx="80" cy="62" r="42"/>
+            <circle cx="66" cy="58" r="7" fill="#0F1530"/><circle cx="94" cy="58" r="7" fill="#0F1530"/>
+            <circle cx="68" cy="56" r="2.5" fill="#fff"/><circle cx="96" cy="56" r="2.5" fill="#fff"/>
+            <path d="M70 78 Q80 86 90 78" stroke="#0F1530" stroke-width="4" fill="none" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+      <div class="col">
+        <div class="row"><div class="cname" id="cname"></div><div class="muted" id="cskill"></div></div>
+        <div class="muted small">Kuasa khas hanya nampak di peta mini · cas semula 30 saat</div>
+        <div class="stats">
+          <span>Laju</span><div class="bar"><i id="bar-sp"></i></div>
+          <span>Senyap</span><div class="bar"><i id="bar-si"></i></div>
+        </div>
+        <div class="char-grid" id="chars"></div>
+      </div>
+    </div>
+    <div class="foot"><button class="btn primary" id="b-char-go">MULA!</button></div>
+  </div>
+</section>
+
+<!-- ============ SERTAI BILIK ============ -->
+<section id="s-join" class="screen">
+  <div class="panel narrow">
+    <div class="topbar"><button class="back" data-back="s-char" aria-label="Kembali">‹</button><div><div class="step">Sertai bilik kawan</div><h2>Cara sambung</h2></div></div>
+    <div class="label">ONLINE — MASUKKAN KOD BILIK</div>
+    <div class="code-row"><input id="join-code" maxlength="5" placeholder="KOD" autocomplete="off" autocapitalize="characters"><button class="btn primary" id="b-join-online">SERTAI</button></div>
+    <div class="label">BLUETOOTH — KAWAN DEKAT</div>
+    <button class="btn" id="b-join-bt">Cari bilik berdekatan</button>
+    <div class="muted center" id="join-status"></div>
+  </div>
+</section>
+
+<!-- ============ LOBI ============ -->
+<section id="s-lobby" class="screen">
+  <div class="panel">
+    <div class="topbar"><button class="back" id="lobby-back" aria-label="Keluar bilik">‹</button><div><div class="step" id="lobby-kind">Bilik</div><h2 id="lobby-title">Menunggu pemain</h2></div></div>
+    <div class="cols">
+      <div class="col">
+        <div class="code-big" id="lobby-code"></div>
+        <div class="muted" id="lobby-status"></div>
+        <label class="check" id="fill-wrap"><input type="checkbox" id="fill-bots"> Isi tempat kosong dengan bot</label>
+      </div>
+      <div class="col"><div class="slots" id="slots"></div></div>
+    </div>
+    <div class="foot"><button class="btn primary" id="b-start" disabled>MULA PERMAINAN</button></div>
+  </div>
+</section>
+
+<!-- ============ PERMAINAN ============ -->
+<section id="s-game" class="screen">
+  <div id="view"></div>
+  <div class="hud">
+    <div class="hud-tl">
+      <div class="pill" id="h-count"><div class="pl-l" id="h-count-l"></div><div class="pl-n" id="h-count-n"></div><div class="dots" id="h-dots"></div></div>
+      <div class="status-chip" id="h-status"></div>
+      <div class="steps" id="h-steps">
+        <div class="steps-t">TAPAK KAKI</div>
+        <div class="steps-bars"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="steps-w" id="h-steps-w">Senyap</div>
+      </div>
+    </div>
+    <div class="hud-tc">
+      <div class="timer" id="h-timer">00:00</div>
+      <div class="role" id="h-role"></div>
+    </div>
+    <div class="hud-tr">
+      <button class="icon-btn" id="b-pause" aria-label="Jeda">II</button>
+      <div class="mm-wrap"><canvas id="minimap" width="240" height="240"></canvas><div class="mm-label" id="mm-label">Peta: hanya anda</div></div>
+    </div>
+    <div class="caption" id="h-caption"></div>
+    <div class="toast" id="h-toast"></div>
+    <div class="joy" id="joy"><div class="knob" id="knob"></div></div>
+    <div class="look-hint" id="look-hint">Seret di sini untuk pusing</div>
+    <div class="actions">
+      <button class="act" id="b-run">LARI<small id="run-sub"></small></button>
+      <button class="act" id="b-a2"></button>
+      <button class="act big" id="b-power"><svg viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="40" class="ring-bg"/><circle cx="44" cy="44" r="40" class="ring" id="power-ring"/></svg><span id="power-name">RADAR</span><small id="power-sub">Tekan!</small></button>
+    </div>
+    <div class="blind" id="blind"><div><div class="blind-t" id="blind-t"></div><div class="blind-n" id="blind-n"></div></div></div>
+  </div>
+</section>
+
+<!-- ============ KEPUTUSAN ============ -->
+<section id="s-result" class="screen">
+  <div class="panel">
+    <div class="cols">
+      <div class="col">
+        <div class="kicker" id="res-kicker"></div>
+        <h2 class="res-title" id="res-title"></h2>
+        <div class="muted" id="res-sub"></div>
+        <div class="res-buttons">
+          <button class="btn primary" id="b-again">MAIN LAGI</button>
+          <button class="btn" id="b-menu">Menu</button>
+        </div>
+        <div class="muted" id="res-status"></div>
+      </div>
+      <div class="col"><div class="res-card" id="res-list"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ JEDA / CARA MAIN ============ -->
+<div class="modal" id="m-pause"><div class="modal-box">
+  <h2>Jeda</h2>
+  <p class="muted" id="pause-note">Permainan masih berjalan untuk pemain lain.</p>
+  <button class="btn primary" id="b-resume">Sambung</button>
+  <button class="btn" id="b-quit">Keluar ke menu</button>
+</div></div>
+
+<div class="modal" id="m-help"><div class="modal-box scroll">
+  <h2>Cara Main</h2>
+  <p><b>Pencari</b> tutup mata 20 saat. <b>Penyorok</b> lari cari tempat sorok: belakang kotak, tong, almari atau hujung lorong buntu.</p>
+  <p>Penyorok yang <b>muncul di skrin Pencari</b> (dalam pandangan, tak terhalang dinding atau barang) <b>kalah</b>.</p>
+  <p>Tekan <b>DUDUK</b> supaya kepala tak nampak dari belakang kotak. Bila tapak kaki makin kuat, Pencari makin dekat!</p>
+  <p>Pencari boleh tekan <b>JERIT</b>: semua penyorok dengar “Di mana korang haaa…?” bergema.</p>
+  <p>Setiap karakter ada <b>kuasa khas</b> (cas semula 30 saat). Hasilnya hanya nampak di <b>peta mini</b>. Peta mini biasanya hanya tunjuk diri anda.</p>
+  <p>Pencari menang jika semua dijumpai sebelum masa tamat. Penyorok menang jika masih ada yang bertahan.</p>
+  <p class="muted">Kawalan: joystick kiri untuk jalan, seret di sebelah kanan untuk pusing kamera.</p>
+  <button class="btn primary" id="b-help-close">Faham!</button>
+</div></div>
+
+<div class="global-toast" id="g-toast"></div>
+
+<script src="three.min.js"></script>
+<script src="peerjs.min.js"></script>
+<script src="data.js"></script>
+<script src="maze.js"></script>
+<script src="audio.js"></script>
+<script src="world.js"></script>
+<script src="net.js"></script>
+<script src="game.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
