@@ -3,7 +3,7 @@
 
 const App = {
   mode: 'solo',            // solo | host | join
-  cfg: { players: 1, conn: 'online', seeker: 'rawak', size: 8, fill: true },
+  cfg: { players: 1, conn: 'online', seeker: 'rawak', size: 8, fill: true, map: localStorage.getItem('an_map') || 'rumah' },
   name: localStorage.getItem('an_name') || 'Pemain',
   char: localStorage.getItem('an_char') || 'mira',
   lobby: [],               // [{id,name,char,bot}]
@@ -32,11 +32,12 @@ const UI = {
     const roles = solo ? [['rawak', 'Rawak'], ['saya', 'Saya Pencari'], ['sorok', 'Saya Menyorok']] : [['rawak', 'Rawak'], ['saya', 'Saya (hos)'], ['bergilir', 'Bergilir']];
     if (!roles.some(r => r[0] === c.seeker)) c.seeker = 'rawak';
     $('roles').innerHTML = roles.map(([k, l]) => `<button class="${c.seeker === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('');
+    $('maps').innerHTML = MAPS.map(m => `<button class="${c.map === m.id ? 'on' : ''}" data-m="${m.id}"><b>${m.name}</b></button>`).join('');
     $('size-val').textContent = c.size + ' × ' + c.size + ' kotak';
     $('sz-range').value = c.size;
-    $('size-hint').textContent = (c.size <= 7 ? 'Mini (uji)' : c.size <= 15 ? 'Kecil' : c.size <= 30 ? 'Sederhana' : c.size <= 45 ? 'Besar' : 'Gergasi') + ' · ~' + (c.size * 6 + 3) + 'm · ' + fmtTime(seekTimeFor(c.size)) + ' cari';
+    $('size-hint').textContent = (c.size <= 7 ? 'Mini (uji)' : c.size <= 15 ? 'Kecil' : c.size <= 30 ? 'Sederhana' : c.size <= 45 ? 'Besar' : 'Gergasi') + ' · ' + mapSizeLabel(c.map, c.size) + ' · ' + fmtTime(seekTimeFor(c.size)) + ' cari';
     const roleTxt = roles.find(r => r[0] === c.seeker)[1];
-    $('setup-summary').textContent = (solo ? 'Solo dengan bot' : c.players + ' pemain · ' + (c.conn === 'bt' ? 'Bluetooth' : 'Online')) + ' · Map ' + c.size + '×' + c.size + ' · Pencari: ' + roleTxt;
+    $('setup-summary').textContent = (solo ? 'Solo dengan bot' : c.players + ' pemain · ' + (c.conn === 'bt' ? 'Bluetooth' : 'Online')) + ' · ' + MAP_BY_ID[c.map].name + ' (' + MAP_BY_ID[c.map].desc.toLowerCase() + ') · Pencari: ' + roleTxt;
   },
 
   // ---------- KARAKTER ----------
@@ -144,7 +145,7 @@ function buildPlayers() {
 
 function startRound() {
   App.ready.clear();
-  const setup = { seed: (Math.random() * 1e9) | 0, size: App.cfg.size, round: App.round, players: buildPlayers() };
+  const setup = { seed: (Math.random() * 1e9) | 0, size: App.cfg.size, map: App.cfg.map, round: App.round, players: buildPlayers() };
   if (App.mode === 'host') { Net.stopListening(); Net.send({ t: 'start', setup, cfg: App.cfg }); }
   Game.start(setup, App.cfg);
 }
@@ -232,6 +233,7 @@ $('conns').addEventListener('click', e => {
   if (b.dataset.k === 'bt' && !Net.btAvailable()) { UI.toast('Bluetooth hanya dalam app Android.'); return; }
   App.cfg.conn = b.dataset.k; UI.renderSetup();
 });
+$('maps').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; App.cfg.map = b.dataset.m; localStorage.setItem('an_map', App.cfg.map); UI.renderSetup(); });
 $('roles').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; App.cfg.seeker = b.dataset.k; UI.renderSetup(); });
 bindTap('sz-dec', () => { App.cfg.size = clamp(App.cfg.size <= 10 ? App.cfg.size - 1 : App.cfg.size - 5, 4, 60); UI.renderSetup(); });
 bindTap('sz-inc', () => { App.cfg.size = clamp(App.cfg.size < 10 ? App.cfg.size + 1 : App.cfg.size + 5, 4, 60); UI.renderSetup(); });
@@ -383,6 +385,7 @@ window.onAndroidBack = function () {
     else { me.crouch = !me.crouch; Game.updateHud(); }
   });
   $('b-power').addEventListener('pointerdown', e => { e.preventDefault(); Game.pressPower(); });
+  $('b-act').addEventListener('pointerdown', e => { e.preventDefault(); Game.pressAction(); });
 
   // papan kekunci (untuk uji di komputer)
   const keys = {};
@@ -396,6 +399,7 @@ window.onAndroidBack = function () {
     keys[e.code] = true; applyKeys();
     if (e.code === 'KeyC' || e.code === 'KeyJ') $('b-a2').dispatchEvent(new Event('pointerdown'));
     if (e.code === 'KeyQ') Game.pressPower();
+    if (e.code === 'KeyE') Game.pressAction();
     if (e.code === 'ArrowLeft') Game.look.yaw += 0.15;
     if (e.code === 'ArrowRight') Game.look.yaw -= 0.15;
   });

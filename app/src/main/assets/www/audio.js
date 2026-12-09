@@ -147,6 +147,16 @@ const Sound = {
     }
   },
 
+  door(open) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const src = ctx.createBufferSource(); src.buffer = this.noise;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(open ? 500 : 900, t); bp.frequency.linearRampToValueAtTime(open ? 900 : 300, t + 0.25); bp.Q.value = 6;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+    src.connect(bp); bp.connect(g); g.connect(this.sfx); src.start(t, 0, 0.32);
+    if (!open) { const o = ctx.createOscillator(); o.frequency.value = 90; const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.25, t + 0.26); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.4); o.connect(g2); g2.connect(this.sfx); o.start(t + 0.25); o.stop(t + 0.42); }
+  },
+
   // ---- kesan bunyi ringkas ----
   beep(kind) {
     if (!this.ctx) return;

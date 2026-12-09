@@ -52,6 +52,8 @@
         <div class="seg" id="conns"></div>
       </div>
       <div class="col">
+        <div class="label">PILIH MAP</div>
+        <div class="map-grid" id="maps"></div>
         <div class="label">SIAPA JADI PENCARI?</div>
         <div class="seg" id="roles"></div>
         <div class="label row"><span>SAIZ MAP (CUSTOM)</span><span id="size-hint" class="muted"></span></div>
@@ -159,6 +161,7 @@
     <div class="toast" id="h-toast"></div>
     <div class="joy" id="joy"><div class="knob" id="knob"></div></div>
     <div class="look-hint" id="look-hint">Seret di sini untuk pusing</div>
+    <button class="act ctx" id="b-act"><span id="act-l">SOROK</span><small id="act-s"></small></button>
     <div class="actions">
       <button class="act" id="b-run">LARI<small id="run-sub"></small></button>
       <button class="act" id="b-a2"></button>
@@ -219,7 +222,7 @@
 <script src="three.min.js"></script>
 <script src="peerjs.min.js"></script>
 <script src="data.js"></script>
-<script src="maze.js"></script>
+<script src="maps.js"></script>
 <script src="audio.js"></script>
 <script src="world.js"></script>
 <script src="net.js"></script>
