@@ -105,9 +105,10 @@ const UI = {
       html += `<div class="res-row"><b style="color:${c.color}">${esc(h.name)}${h.id === Game.me ? ' (anda)' : ''}</b><span>${h.caught ? esc(h.place || 'Di lorong') + ' · ' + fmtTime(h.at) : 'Bertahan! (' + esc(h.place) + ')'}</span></div>`;
     }
     $('res-list').innerHTML = html;
-    const canAgain = App.mode !== 'join';
-    $('b-again').disabled = !canAgain;
-    $('res-status').textContent = canAgain ? '' : 'Menunggu hos mula pusingan seterusnya…';
+    $('b-again').disabled = false;
+    $('b-again').textContent = 'REMATCH';
+    $('res-status').textContent = App.mode === 'solo' ? '' : 'Tekan REMATCH. Pusingan baru mula bila semua sedia.';
+    if (App.mode !== 'solo') renderReady();
   },
 };
 
@@ -142,6 +143,7 @@ function buildPlayers() {
 }
 
 function startRound() {
+  App.ready.clear();
   const setup = { seed: (Math.random() * 1e9) | 0, size: App.cfg.size, round: App.round, players: buildPlayers() };
   if (App.mode === 'host') { Net.stopListening(); Net.send({ t: 'start', setup, cfg: App.cfg }); }
   Game.start(setup, App.cfg);
@@ -161,6 +163,8 @@ Net.on({
       broadcastLobby();
       if (Game.running) { const p = Game.players.get(id); if (p && !p.caught) { Game.onCaught(id, 'Keluar', Game.elapsedSeek); Net.send({ t: 'caught', id, place: 'Keluar', at: Game.elapsedSeek }); } if (p && p.role === 'seeker') Game.endRound('hiders'); }
       UI.toast(name + ' keluar dari bilik.');
+      App.ready.delete(id);
+      if (App.screen === 's-result' && Net.isHost) hostCheckReady();
       if (App.screen === 's-lobby') UI.renderLobby();
     }
   },
@@ -189,6 +193,7 @@ Net.on({
         return;
       }
       if (m.t === 'bye') { Net.handlers.left(from); return; }
+      if (m.t === 'ready') { App.ready.add(from); hostCheckReady(); return; }
       Game.onNet(from, m);
       return;
     }
@@ -196,7 +201,8 @@ Net.on({
     if (m.t === 'you') { Net.myId = m.id; UI.show('s-lobby'); UI.renderLobby(); return; }
     if (m.t === 'full') { UI.toast('Bilik dah penuh.'); return; }
     if (m.t === 'lobby') { App.lobby = m.players; App.cfg = Object.assign(App.cfg, m.cfg); if (App.screen === 's-join') UI.show('s-lobby'); if (App.screen === 's-lobby') UI.renderLobby(); return; }
-    if (m.t === 'start') { App.cfg = Object.assign(App.cfg, m.cfg); App.round = m.setup.round; Game.start(m.setup, App.cfg); return; }
+    if (m.t === 'ready') { App.ready = new Set(m.ids); renderReady(); return; }
+    if (m.t === 'start') { App.ready.clear(); App.cfg = Object.assign(App.cfg, m.cfg); App.round = m.setup.round; Game.start(m.setup, App.cfg); return; }
     if (m.t === 'bye') { Net.handlers.lost(); return; }
     Game.onNet(from, m);
   },
@@ -272,13 +278,42 @@ $('fill-bots').addEventListener('change', e => { App.cfg.fill = e.target.checked
 bindTap('b-start', () => { App.round = 0; startRound(); });
 bindTap('lobby-back', () => { Net.close(); UI.show('s-home'); });
 
+// ---------- REMATCH ----------
+// Solo: terus mula. Berbilang pemain: setiap orang tekan REMATCH; bila semua sedia, hos mula pusingan baru.
+App.ready = new Set();
+function humansInRoom() { return App.lobby.filter(p => !p.bot).map(p => p.id); }
+function readyStatus() {
+  const total = humansInRoom().length;
+  const n = humansInRoom().filter(id => App.ready.has(id)).length;
+  return [n, total];
+}
+function renderReady() {
+  if (App.screen !== 's-result' || App.mode === 'solo') return;
+  const [n, total] = readyStatus();
+  const mine = App.ready.has(Net.myId);
+  $('b-again').disabled = mine;
+  $('b-again').textContent = mine ? 'SEDIA ✓' : 'REMATCH';
+  $('res-status').textContent = 'Sedia untuk rematch: ' + n + ' / ' + total + (mine && n < total ? ' · menunggu yang lain…' : '');
+}
+function hostCheckReady() {
+  const [n, total] = readyStatus();
+  Net.send({ t: 'ready', ids: [...App.ready] });
+  renderReady();
+  if (n >= total && total > 0) {
+    $('res-status').textContent = 'Semua sedia! Rematch bermula…';
+    clearTimeout(App._rm);
+    App._rm = setTimeout(() => { if (App.screen === 's-result') { App.round++; App.ready.clear(); startRound(); } }, 1200);
+  }
+}
 bindTap('b-again', () => {
-  if (App.mode === 'join') return;
-  App.round++;
-  startRound();
+  if (App.mode === 'solo') { App.round++; startRound(); return; }
+  if (App.mode === 'host') { App.ready.add('H'); hostCheckReady(); }
+  else { App.ready.add(Net.myId); Net.send({ t: 'ready' }); renderReady(); }
 });
 bindTap('b-menu', () => { Game.stop(); Net.close(); UI.show('s-home'); });
 
+bindTap('b-watch', () => { Game.watching = true; Game.updateHud(); });
+bindTap('b-waitlobby', () => { Game.watching = false; Game.updateHud(); });
 bindTap('b-pause', () => { Game.paused = true; $('m-pause').classList.add('show'); });
 bindTap('b-resume', () => { Game.paused = false; $('m-pause').classList.remove('show'); Game.last = performance.now(); });
 bindTap('b-quit', () => { $('m-pause').classList.remove('show'); Game.paused = false; Game.stop(); Net.close(); UI.show('s-home'); });
@@ -322,7 +357,7 @@ window.onAndroidBack = function () {
   const view = $('s-game');
   const looks = new Map();
   view.addEventListener('pointerdown', e => {
-    if (e.target.closest('button, .joy')) return;
+    if (e.target.closest('button, .joy, .waitlobby')) return;
     looks.set(e.pointerId, [e.clientX, e.clientY]);
     $('look-hint').style.display = 'none';
   });

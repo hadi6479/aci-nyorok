@@ -58,6 +58,7 @@ const Game = {
     this.power = { cd: 0, kind: null, left: 0 }; this.jeritCd = 0; this.stamina = 1;
     this.explored = new Uint8Array(this.maze.G * this.maze.G);
     this.caughtList = [];
+    this.watching = false;
     this.input.mx = this.input.mz = 0; this.input.run = false;
     this.running = true; this.paused = false;
     this.ended = false;
@@ -222,7 +223,7 @@ const Game = {
     h.caught = true; h.caughtPlace = place; h.caughtAt = at; h.crouch = false;
     this.caughtList.push(id);
     Sound.beep('caught');
-    if (id === this.me) { Vib.go(400); this.showToast('ANDA DIJUMPAI! Menonton Pencari…', 3); }
+    if (id === this.me) { Vib.go(400); this.showToast('ANDA DIJUMPAI!', 2); this.watching = false; this.input.mx = this.input.mz = 0; }
     else this.showToast(h.name.toUpperCase() + ' DIJUMPAI!', 2);
     if (this.meP.role === 'seeker') Vib.go(80);
   },
@@ -373,6 +374,20 @@ const Game = {
       $('blind-t').textContent = 'Anda PENCARI. Tutup mata… penyorok sedang lari menyorok!';
       $('blind-n').textContent = Math.max(1, Math.ceil(this.tPhase));
     } else blind.style.display = 'none';
+    // lobi menunggu untuk penyorok yang dah dijumpai
+    $('joy').style.display = me.caught ? 'none' : ''; document.querySelector('.actions').style.display = me.caught ? 'none' : '';
+    const wl = $('waitlobby'), lb = $('b-waitlobby');
+    if (me.caught && this.phase !== 'end') {
+      wl.style.display = this.watching ? 'none' : 'flex';
+      lb.style.display = this.watching ? 'block' : 'none';
+      $('wl-time').textContent = fmtTime(this.tPhase);
+      const rows = this.order.map(id => {
+        const p = this.players.get(id);
+        const st = p.role === 'seeker' ? 'Pencari · sedang mencari' : p.caught ? 'Dijumpai · ' + fmtTime(p.caughtAt) + (p.caughtPlace ? ' · ' + p.caughtPlace : '') : 'Masih menyorok…';
+        return '<div class="wl-row"><i style="background:' + p.char.color + '"></i><b>' + esc(p.name) + (id === this.me ? ' (anda)' : '') + '</b><span>' + esc(st) + '</span></div>';
+      }).join('');
+      if (wl.dataset.k !== rows) { wl.dataset.k = rows; $('wl-list').innerHTML = rows; }
+    } else { wl.style.display = 'none'; lb.style.display = 'none'; }
     // status duduk & tapak kaki (penyorok)
     const st = $('h-status'), steps = $('h-steps');
     if (me.role === 'hider' && !me.caught) {
