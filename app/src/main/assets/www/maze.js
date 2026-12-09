@@ -80,7 +80,8 @@ class Maze {
   }
   isSpawnCell(cx, cz) {
     const s = this.spawnCells;
-    if (Math.abs(cx - s.seeker[0]) <= 1 && Math.abs(cz - s.seeker[1]) <= 1) return true;
+    const r = this.n < 8 ? 0 : 1;
+    if (Math.abs(cx - s.seeker[0]) <= r && Math.abs(cz - s.seeker[1]) <= r) return true;
     return s.hiders.some(h => h[0] === cx && h[1] === cz);
   }
 
@@ -104,7 +105,7 @@ class Maze {
       const open = this.openDirs(cx, cz);
       const [x, z] = this.cellCenter(cx, cz);
       if (open.length === 1) {
-        if (rng() > 0.85) continue;
+        if (rng() > (this.n < 8 ? 1 : 0.85)) continue;
         const [dx, dz] = open[0];
         const r = rng();
         let p;
@@ -115,7 +116,7 @@ class Maze {
         this.hideSpots.push({ x: x - dx * 1.1, z: z - dz * 1.1, face: Math.atan2(-dx, -dz), cell: [cx, cz], kind: p.type, good: 3 });
         continue;
       }
-      if (rng() > 0.2) continue;
+      if (rng() > (this.n < 8 ? 0.45 : 0.2)) continue;
       const closed = DIRS.filter(([dx, dz]) => !open.some(o => o[0] === dx && o[1] === dz));
       if (!closed.length) continue;
       const [wx, wz] = closed[Math.floor(rng() * closed.length)];
@@ -127,10 +128,14 @@ class Maze {
         const s = side >= 0 ? -1 : 1;
         this.hideSpots.push({ x: p.x + tx * s * 1.0, z: p.z + tz * s * 1.0, face: Math.atan2(wx, wz), cell: [cx, cz], kind: 'crate', good: 1 });
       } else if (r < 0.8) {
-        this.addProp({ type: 'barrel', x: x + wx * 1.0 + tx * side, z: z + wz * 1.0 + tz * side, hx: 0.45, hz: 0.45, h: 1.1 });
+        const b = this.addProp({ type: 'barrel', x: x + wx * 1.0 + tx * side, z: z + wz * 1.0 + tz * side, hx: 0.45, hz: 0.45, h: 1.1 });
+        const s2 = side >= 0 ? 1 : -1;
+        this.hideSpots.push({ x: b.x + tx * s2 * 0.85, z: b.z + tz * s2 * 0.85, face: Math.atan2(wx, wz), cell: [cx, cz], kind: 'barrel', good: 1 });
         if (rng() < 0.6) this.addProp({ type: 'barrel', x: x + wx * 1.0 + tx * (side - Math.sign(side || 1) * 0.95), z: z + wz * 1.0 + tz * (side - Math.sign(side || 1) * 0.95), hx: 0.45, hz: 0.45, h: 1.1 });
       } else {
-        this.addProp({ type: 'cupboard', x: x + wx * 1.1, z: z + wz * 1.1, hx: wx ? 0.35 : 0.8, hz: wx ? 0.8 : 0.35, h: 2.2 });
+        const c = this.addProp({ type: 'cupboard', x: x + wx * 1.1, z: z + wz * 1.1, hx: wx ? 0.35 : 0.8, hz: wx ? 0.8 : 0.35, h: 2.2 });
+        const s3 = rng() < 0.5 ? 1 : -1;
+        this.hideSpots.push({ x: c.x + tx * s3 * 1.2, z: c.z + tz * s3 * 1.2, face: Math.atan2(wx, wz), cell: [cx, cz], kind: 'cupboard', good: 1 });
       }
     }
   }

@@ -3,7 +3,7 @@
 
 const App = {
   mode: 'solo',            // solo | host | join
-  cfg: { players: 1, conn: 'online', seeker: 'rawak', size: 15, fill: true },
+  cfg: { players: 1, conn: 'online', seeker: 'rawak', size: 8, fill: true },
   name: localStorage.getItem('an_name') || 'Pemain',
   char: localStorage.getItem('an_char') || 'mira',
   lobby: [],               // [{id,name,char,bot}]
@@ -34,7 +34,7 @@ const UI = {
     $('roles').innerHTML = roles.map(([k, l]) => `<button class="${c.seeker === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('');
     $('size-val').textContent = c.size + ' × ' + c.size + ' kotak';
     $('sz-range').value = c.size;
-    $('size-hint').textContent = (c.size <= 15 ? 'Kecil' : c.size <= 30 ? 'Sederhana' : c.size <= 45 ? 'Besar' : 'Gergasi') + ' · ' + fmtTime(seekTimeFor(c.size)) + ' cari';
+    $('size-hint').textContent = (c.size <= 7 ? 'Mini (uji)' : c.size <= 15 ? 'Kecil' : c.size <= 30 ? 'Sederhana' : c.size <= 45 ? 'Besar' : 'Gergasi') + ' · ~' + (c.size * 6 + 3) + 'm · ' + fmtTime(seekTimeFor(c.size)) + ' cari';
     const roleTxt = roles.find(r => r[0] === c.seeker)[1];
     $('setup-summary').textContent = (solo ? 'Solo dengan bot' : c.players + ' pemain · ' + (c.conn === 'bt' ? 'Bluetooth' : 'Online')) + ' · Map ' + c.size + '×' + c.size + ' · Pencari: ' + roleTxt;
   },
@@ -227,8 +227,8 @@ $('conns').addEventListener('click', e => {
   App.cfg.conn = b.dataset.k; UI.renderSetup();
 });
 $('roles').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; App.cfg.seeker = b.dataset.k; UI.renderSetup(); });
-bindTap('sz-dec', () => { App.cfg.size = clamp(App.cfg.size - 5, 10, 60); UI.renderSetup(); });
-bindTap('sz-inc', () => { App.cfg.size = clamp(App.cfg.size + 5, 10, 60); UI.renderSetup(); });
+bindTap('sz-dec', () => { App.cfg.size = clamp(App.cfg.size <= 10 ? App.cfg.size - 1 : App.cfg.size - 5, 4, 60); UI.renderSetup(); });
+bindTap('sz-inc', () => { App.cfg.size = clamp(App.cfg.size < 10 ? App.cfg.size + 1 : App.cfg.size + 5, 4, 60); UI.renderSetup(); });
 $('sz-range').addEventListener('input', e => { App.cfg.size = +e.target.value; UI.renderSetup(); });
 bindTap('b-to-char', () => { App.mode = App.cfg.players === 1 ? 'solo' : 'host'; UI.renderChar(); UI.show('s-char'); });
 

@@ -54,7 +54,7 @@ const Game = {
     }
     const me = this.players.get(this.me);
     this.look.yaw = me.yaw; this.look.pitch = -0.12;
-    this.phase = 'hide'; this.tPhase = HIDE_TIME; this.seekTime = seekTimeFor(setup.size); this.elapsedSeek = 0;
+    this.phase = 'hide'; this.tPhase = hideTimeFor(setup.size); this.seekTime = seekTimeFor(setup.size); this.elapsedSeek = 0;
     this.power = { cd: 0, kind: null, left: 0 }; this.jeritCd = 0; this.stamina = 1;
     this.explored = new Uint8Array(this.maze.G * this.maze.G);
     this.caughtList = [];
@@ -575,6 +575,19 @@ const Game = {
       if (avoid && sd && sd[k] < 5) score -= 40;
       if (score > bs) { bs = score; best = s; }
     }
+    if (!best) {
+      // tiada tempat kosong: cari sudut lorong yang jauh dari pencari
+      let bd = -1;
+      for (let i = 0; i < 30; i++) {
+        const c = [Math.floor(Math.random() * maze.n), Math.floor(Math.random() * maze.n)];
+        const k = c[1] * maze.n + c[0];
+        const score = (sd ? sd[k] : 0) + Math.random() * 3;
+        if (dist[k] >= 0 && score > bd && ![...taken].some(t => t.cell[0] === c[0] && t.cell[1] === c[1])) {
+          bd = score; const [x, z] = maze.cellCenter(c[0], c[1]);
+          best = { x: x + (Math.random() - 0.5) * 1.6, z: z + (Math.random() - 0.5) * 1.6, face: Math.random() * 6.28, cell: c, kind: 'lorong', good: 0 };
+        }
+      }
+    }
     return best;
   },
   // laluan titik demi titik; untuk lorong buntu, pusing di tepi barang ke belakangnya
@@ -667,20 +680,27 @@ const Game = {
       ai.repath = false; ai.goalHint = null;
       const [cx, cz] = maze.cellOf(p.x, p.z);
       const { dist } = maze.bfsFrom(cx, cz);
-      let best = null, bs = 1e9;
-      for (const s of maze.hideSpots) {
-        if (ai.visited.has(s.cell.join())) continue;
-        const k = s.cell[1] * maze.n + s.cell[0];
-        if (dist[k] < 0) continue;
-        const sc = dist[k] + Math.random() * 4;
-        if (sc < bs) { bs = sc; best = s; }
+      // sasaran: sel yang belum dilawati paling dekat; tempat sorok diutamakan
+      const spotAt = new Map();
+      for (const sp of maze.hideSpots) { const key = sp.cell.join(); if (!spotAt.has(key)) spotAt.set(key, sp); }
+      let best = null, bestSpot = null, bs = 1e9;
+      for (let z = 0; z < maze.n; z++) for (let x = 0; x < maze.n; x++) {
+        const key = x + ',' + z;
+        if (ai.visited.has(key)) continue;
+        const k = z * maze.n + x;
+        if (dist[k] <= 0) continue;
+        const sp = spotAt.get(key);
+        const sc = dist[k] - (sp ? 2.5 : 0) + Math.random() * 2;
+        if (sc < bs) { bs = sc; best = [x, z]; bestSpot = sp || null; }
       }
       if (!best) {
         ai.visited.clear();
         const c = [Math.floor(Math.random() * maze.n), Math.floor(Math.random() * maze.n)];
         ai.goal = c; this.route(p, null, c);
+      } else if (bestSpot) {
+        ai.goal = best; this.route(p, bestSpot);
       } else {
-        ai.goal = best.cell; this.route(p, best);
+        ai.goal = best; this.route(p, null, best);
       }
     }
     const done = this.botFollow(p, dt, 3.1);

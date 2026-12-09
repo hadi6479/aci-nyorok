@@ -32,6 +32,7 @@ const R_PLAYER = 0.34;
 const BOT_NAMES = ['Atan', 'Mei', 'Ravi', 'Siti', 'Ah Kau', 'Muthu', 'Ijat', 'Lina'];
 
 function seekTimeFor(size) { return Math.round(60 + size * 6); }
+function hideTimeFor(size) { return size <= 6 ? 10 : size <= 9 ? 15 : HIDE_TIME; }
 
 // Penjana nombor rawak berbiji (sama di semua telefon)
 function mulberry32(a) {
