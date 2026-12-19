@@ -2,19 +2,27 @@
 // ---------------- Skrin menu, lobi, kawalan sentuh & keputusan ----------------
 
 const App = {
-  mode: 'solo',            // solo | host | join
-  cfg: { players: 1, conn: 'online', seeker: 'rawak', size: 8, fill: true, map: localStorage.getItem('an_map') || 'rumah' },
+  mode: 'solo',            // solo | host | join  (peranan rangkaian)
+  cfg: { play: localStorage.getItem('an_play') || 'solo5', conn: 'online', size: localStorage.getItem('an_size') || 'sederhana', diff: 'sederhana', fill: true },
   name: localStorage.getItem('an_name') || 'Pemain',
-  char: localStorage.getItem('an_char') || 'mira',
+  char: CHAR_BY_ID[localStorage.getItem('an_char')] ? CHAR_BY_ID[localStorage.getItem('an_char')].id : 'mira',
   lobby: [],               // [{id,name,char,bot}]
-  round: 0,
+  round: 0, seed: 0, firstHiders: 'A', lastSetup: null,
   screen: 's-home',
 };
+const PLAYS = [
+  ['solo5', 'Solo 5v5', 'Anda + 9 bot · 2 pusingan'],
+  ['sorok', 'Sorok dari Bot', 'Anda menyorok · bot mencari'],
+  ['kawan', 'Bilik Kawan', 'Kod bilik atau Bluetooth'],
+];
+function maxHumans() { return App.cfg.conn === 'bt' ? 4 : 10; }
+function sizeN() { return (MAP_SIZES.find(m => m[0] === App.cfg.size) || MAP_SIZES[1])[2]; }
 
 const UI = {
   show(id) {
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('show', s.id === id));
     App.screen = id;
+    if (id === 's-char') Preview.start(); else Preview.stop();
   },
   toast(text, ms) {
     const t = $('g-toast'); t.textContent = text; t.style.display = 'block';
@@ -23,53 +31,53 @@ const UI = {
 
   // ---------- SETUP ----------
   renderSetup() {
-    const c = App.cfg, solo = c.players === 1;
-    const counts = [[1, 'Solo', 'Anda + 3 bot'], [2, '2 Pemain', '1 cari · 1 sorok'], [3, '3 Pemain', '1 cari · 2 sorok'], [4, '4 Pemain', '1 cari · 3 sorok']];
-    $('counts').innerHTML = counts.map(([n, l, s]) => `<button class="count ${c.players === n ? 'on' : ''}" data-n="${n}"><b>${n}</b><span>${l}</span><small>${s}</small></button>`).join('');
-    $('conns').className = 'seg two' + (solo ? ' off' : '');
-    $('lbl-conn').style.opacity = solo ? 0.35 : 1;
-    $('conns').innerHTML = [['online', 'Online'], ['bt', 'Bluetooth']].map(([k, l]) => `<button class="${c.conn === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('');
-    const roles = solo ? [['rawak', 'Rawak'], ['saya', 'Saya Pencari'], ['sorok', 'Saya Menyorok']] : [['rawak', 'Rawak'], ['saya', 'Saya (hos)'], ['bergilir', 'Bergilir']];
-    if (!roles.some(r => r[0] === c.seeker)) c.seeker = 'rawak';
-    $('roles').innerHTML = roles.map(([k, l]) => `<button class="${c.seeker === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('');
-    $('maps').innerHTML = MAPS.map(m => `<button class="${c.map === m.id ? 'on' : ''}" data-m="${m.id}"><b>${m.name}</b></button>`).join('');
-    $('size-val').textContent = c.size + ' × ' + c.size + ' kotak';
-    $('sz-range').value = c.size;
-    $('size-hint').textContent = (c.size <= 7 ? 'Mini (uji)' : c.size <= 15 ? 'Kecil' : c.size <= 30 ? 'Sederhana' : c.size <= 45 ? 'Besar' : 'Gergasi') + ' · ' + mapSizeLabel(c.map, c.size) + ' · ' + fmtTime(seekTimeFor(c.size)) + ' cari';
-    const roleTxt = roles.find(r => r[0] === c.seeker)[1];
-    $('setup-summary').textContent = (solo ? 'Solo dengan bot' : c.players + ' pemain · ' + (c.conn === 'bt' ? 'Bluetooth' : 'Online')) + ' · ' + MAP_BY_ID[c.map].name + ' (' + MAP_BY_ID[c.map].desc.toLowerCase() + ') · Pencari: ' + roleTxt;
+    const c = App.cfg, kawan = c.play === 'kawan';
+    $('modes').innerHTML = PLAYS.map(([k, l, s]) => `<button class="mode ${c.play === k ? 'on' : ''}" data-k="${k}"><b>${l}</b><small>${s}</small></button>`).join('');
+    $('conns').className = 'seg two' + (kawan ? '' : ' off');
+    $('lbl-conn').style.opacity = kawan ? 1 : 0.35;
+    $('conns').innerHTML = [['online', 'Online · 10 orang'], ['bt', 'Bluetooth · 4 telefon']].map(([k, l]) => `<button class="${c.conn === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('');
+    $('sizes').innerHTML = MAP_SIZES.map(([k, l, n]) => `<button class="${c.size === k ? 'on' : ''}" data-k="${k}">${l}<small>${n}×${n}</small></button>`).join('');
+    $('diffs').innerHTML = [['mudah', 'Mudah'], ['sederhana', 'Sederhana'], ['susah', 'Susah']].map(([k, l]) => `<button class="${c.diff === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('');
+    $('rules-card').innerHTML = `<b>Satu perlawanan ≈ 8 minit</b><span>Sorok ${RULES.hideTime}s · Cari ${RULES.seekTime / 60} minit · Tiang Ibu dibuka selepas ${RULES.ibuOpenAt}s</span><span>Tangkap = sentuh · 3 selamat di Tiang Ibu = penyorok menang</span>`;
+    const what = c.play === 'solo5' ? 'Anda + 4 bot lawan 5 bot, 2 pusingan' : c.play === 'sorok' ? 'Anda + 4 bot menyorok, 5 bot mencari, 1 pusingan' : 'Sehingga ' + maxHumans() + ' orang (' + (c.conn === 'bt' ? 'Bluetooth' : 'Online') + '), bot boleh isi tempat kosong';
+    $('setup-summary').textContent = what + ' · maze ' + MAP_SIZES.find(m => m[0] === c.size)[1].toLowerCase();
   },
 
   // ---------- KARAKTER ----------
   renderChar() {
     const c = CHAR_BY_ID[App.char] || CHARS[0];
-    $('pv-body').setAttribute('fill', c.color); $('pv-head').setAttribute('fill', c.color);
     $('pv-tag').textContent = c.pname + ' · 30s'; $('pv-tag').style.color = c.color;
     $('cname').textContent = c.name; $('cskill').textContent = c.desc;
     $('bar-sp').style.width = c.sp + '%'; $('bar-sp').style.background = c.color;
     $('bar-si').style.width = c.si + '%'; $('bar-si').style.background = c.color;
-    $('chars').innerHTML = CHARS.map(ch => `<button class="char" data-id="${ch.id}" style="border-color:${ch.id === App.char ? ch.color : ''}"><svg viewBox="0 0 40 44" aria-hidden="true"><rect x="9" y="20" width="22" height="24" rx="10" fill="${ch.color}"/><circle cx="20" cy="15" r="12" fill="${ch.color}"/><circle cx="16" cy="14" r="2.2" fill="#0F1530"/><circle cx="24" cy="14" r="2.2" fill="#0F1530"/></svg>${ch.name}</button>`).join('');
+    $('chars').innerHTML = CHARS.map(ch => `<button class="char" data-id="${ch.id}" style="border-color:${ch.id === App.char ? ch.color : ''}"><i class="cdot" style="background:${ch.look.hair};box-shadow:0 0 0 4px ${ch.look.shirt}"></i>${ch.name}</button>`).join('');
     $('name').value = App.name; $('name-count').textContent = App.name.length + '/12';
     $('b-char-go').textContent = App.mode === 'solo' ? 'MULA!' : App.mode === 'host' ? 'CIPTA BILIK' : 'SETERUSNYA';
     $('char-step').textContent = App.mode === 'join' ? 'Sertai bilik · pilih karakter' : 'Langkah 2 / 2';
+    Preview.set(c);
   },
 
   // ---------- LOBI ----------
   renderLobby() {
     const host = App.mode === 'host';
-    const max = host ? App.cfg.players : 4;
+    const max = maxHumans();
     $('lobby-kind').textContent = (Net.kind === 'bt' ? 'Bluetooth' : 'Online') + (host ? ' · Anda hos' : ' · Menunggu hos');
     $('lobby-code').textContent = Net.kind === 'online' ? (Net.code || '…') : '';
     $('lobby-code').style.display = Net.kind === 'online' ? 'block' : 'none';
     $('fill-wrap').style.display = host ? 'flex' : 'none';
     $('fill-bots').checked = App.cfg.fill;
-    const slots = [];
-    for (let i = 0; i < max; i++) {
-      const p = App.lobby[i];
-      if (p) { const c = CHAR_BY_ID[p.char] || CHARS[0]; slots.push(`<div class="slot"><div class="av" style="background:${c.color}"></div><div><b>${esc(p.name)}</b><small>${c.name}${p.id === 'H' ? ' · hos' : ''}${p.id === Net.myId ? ' · anda' : ''}</small></div></div>`); }
-      else slots.push(`<div class="slot empty">${host && App.cfg.fill ? 'Bot akan isi' : 'Menunggu…'}</div>`);
-    }
-    $('slots').innerHTML = slots.join('');
+    const teams = { A: [], B: [] };
+    App.lobby.forEach((p, i) => teams[i % 2 ? 'B' : 'A'].push(p));
+    const col = t => {
+      const rows = [];
+      for (let i = 0; i < 5; i++) {
+        const p = teams[t][i];
+        if (p) { const c = CHAR_BY_ID[p.char] || CHARS[0]; rows.push(`<div class="slot"><div class="av" style="background:${c.color}"></div><div><b>${esc(p.name)}</b><small>${c.name}${p.id === 'H' ? ' · hos' : ''}${p.id === Net.myId ? ' · anda' : ''}</small></div></div>`); }
+        else rows.push(`<div class="slot empty">${App.cfg.fill ? 'Bot' : '—'}</div>`);
+      }
+      return `<div class="team"><div class="team-h" style="color:${TEAM_COL[t]}">${TEAM_NAME[t]}</div>${rows.join('')}</div>`;
+    };
+    $('slots').innerHTML = col('A') + col('B');
     const humans = App.lobby.length;
     const ok = humans >= 2 || (App.cfg.fill && humans >= 1);
     $('b-start').style.display = host ? 'block' : 'none';
@@ -80,37 +88,115 @@ const UI = {
   // ---------- PERMAINAN ----------
   gameStarted(me) {
     UI.show('s-game');
-    $('h-caption').style.display = 'none'; $('h-toast').style.display = 'none';
+    $('h-caption').style.display = 'none'; $('h-toast').style.display = 'none'; $('inter').style.display = 'none';
     $('look-hint').style.display = App.round === 0 ? 'block' : 'none';
     setTimeout(() => { $('look-hint').style.display = 'none'; }, 6000);
     $('b-a2').dataset.role = me.role;
     $('pause-note').textContent = Net.kind === 'solo' ? 'Permainan dijeda.' : 'Permainan masih berjalan untuk pemain lain.';
+    // kad peranan
+    const rc = $('rolecard');
+    rc.className = 'rolecard show ' + me.role;
+    $('rc-k').textContent = TEAM_NAME[me.team] + ' · Pusingan ' + (Game.round + 1) + '/' + Game.rounds;
+    $('rc-t').textContent = me.role === 'seeker' ? 'ANDA PENCARI' : 'ANDA PENYOROK';
+    $('rc-s').textContent = me.role === 'seeker' ? 'Tutup mata 30 saat. Kemudian kejar dan sentuh mereka!' : 'Lari dan menyorok! Tiang Ibu di tengah dibuka selepas 45 saat.';
+    clearTimeout(this._rc); this._rc = setTimeout(() => { rc.className = 'rolecard'; }, 3200);
+  },
+
+  // keputusan antara pusingan
+  showInter(data) {
+    const me = Game.meP;
+    $('inter').style.display = 'flex';
+    $('in-k').textContent = 'PUSINGAN ' + (data.round + 1) + ' TAMAT';
+    $('in-t').textContent = data.win === 'hiders' ? 'Penyorok menang!' : 'Pencari menang!';
+    $('in-s').textContent = TEAM_NAME[data.winTeam] + ' menang pusingan ini' + (data.winTeam === me.team ? ' · pasukan anda!' : '');
+    $('in-score').innerHTML = teamScoreHtml(data.match.teamPts) + topList(data, 'A', 3) + topList(data, 'B', 3);
+    this.interLeft = RULES.interTime;
+    this.interData = data;
+    this.tickInter(0);
+  },
+  tickInter(dt) {
+    if (this.interLeft == null) return;
+    this.interLeft -= dt;
+    $('in-next').textContent = 'Pusingan 2 dalam ' + Math.max(0, Math.ceil(this.interLeft)) + ' saat · peranan bertukar!';
+    if (this.interLeft <= 0) {
+      this.interLeft = null;
+      if (Game.isHost) { App.round = this.interData.round + 1; startRound(Game.match); }
+    }
   },
 
   showResult(data) {
     UI.show('s-result');
-    const me = Game.players.get(Game.me) || { role: 'hider' };
-    const iWon = (data.win === 'seeker') === (me.role === 'seeker');
-    $('res-kicker').textContent = data.win === 'seeker' ? 'PENCARI MENANG!' : 'PENYOROK MENANG!';
-    $('res-kicker').style.color = iWon ? '#C6F432' : '#FF7A59';
-    $('res-title').innerHTML = data.win === 'seeker' ? 'Semua<br>dijumpai!' : 'Masa<br>tamat!';
-    $('res-sub').textContent = iWon ? 'Anda menang pusingan ini. Hebat!' : 'Anda kalah pusingan ini. Cuba lagi!';
-    const seeker = data.res.find(r => r.role === 'seeker');
-    const hiders = data.res.filter(r => r.role === 'hider');
-    const found = hiders.filter(h => h.caught).length;
-    let html = `<div class="res-row"><span class="muted">Pencari</span><b style="color:${CHAR_BY_ID[seeker.char].color}">${esc(seeker.name)}</b></div>`;
-    html += `<div class="res-row"><span class="muted">Dijumpai</span><b>${found} / ${hiders.length}</b></div><div class="res-sep"></div>`;
-    html += '<div class="label" style="margin:0">TEMPAT MENYOROK</div>';
-    for (const h of hiders) {
-      const c = CHAR_BY_ID[h.char];
-      html += `<div class="res-row"><b style="color:${c.color}">${esc(h.name)}${h.id === Game.me ? ' (anda)' : ''}</b><span>${h.caught ? esc(h.place || 'Di lorong') + ' · ' + fmtTime(h.at) : 'Bertahan! (' + esc(h.place) + ')'}</span></div>`;
-    }
-    $('res-list').innerHTML = html;
+    const me = { team: (App.lastSetup.players.find(p => p.id === Game.me) || {}).team || 'A' };
+    const tp = data.match.teamPts;
+    const win = data.matchWin || (data.rounds === 1 ? data.winTeam : null);
+    $('res-kicker').textContent = win ? (win === me.team ? 'PASUKAN ANDA MENANG!' : 'PASUKAN ANDA KALAH') : 'SERI!';
+    $('res-kicker').style.color = !win ? '#FFD166' : win === me.team ? '#C6F432' : '#FF7A59';
+    $('res-title').textContent = win ? TEAM_NAME[win] + ' menang' : 'Skor sama';
+    $('res-sub').textContent = data.rounds === 1 ? (data.win === 'hiders' ? 'Penyorok bertahan!' : 'Pencari jumpa semua!') : 'Selepas 2 pusingan';
+    $('res-score').innerHTML = teamScoreHtml(tp);
+    $('res-a').innerHTML = teamTable(data, 'A');
+    $('res-b').innerHTML = teamTable(data, 'B');
+    const myPts = data.match.pts[Game.me] || 0;
+    $('res-me').textContent = 'Poin anda: ' + myPts + (data.topSeeker === Game.me ? ' · Pencari terbaik (+' + PTS.topSeeker + ')' : '');
     $('b-again').disabled = false;
     $('b-again').textContent = 'REMATCH';
-    $('res-status').textContent = App.mode === 'solo' ? '' : 'Tekan REMATCH. Pusingan baru mula bila semua sedia.';
+    $('res-status').textContent = App.mode === 'solo' ? '' : 'Tekan REMATCH. Perlawanan baru mula bila semua sedia.';
     if (App.mode !== 'solo') renderReady();
   },
+};
+
+const MEDAL = ['g', 's', 'b'];
+function teamScoreHtml(tp) {
+  return `<div class="tscore"><span style="color:${TEAM_COL.A}">${TEAM_NAME.A}</span><b>${tp.A}</b><i>lawan</i><b>${tp.B}</b><span style="color:${TEAM_COL.B}">${TEAM_NAME.B}</span></div>`;
+}
+function ranked(data, team) {
+  return data.res.filter(r => r.team === team).map(r => ({ ...r, pts: data.match.pts[r.id] || 0, st: data.match.stats[r.id] || {} })).sort((a, b) => b.pts - a.pts);
+}
+function statLine(r) {
+  const st = r.st, out = [];
+  if (st.c) out.push(st.c + ' tangkapan');
+  if (st.f) out.push(st.f + ' bebaskan kawan');
+  if (st.s) out.push('selamat ×' + st.s);
+  if (st.e) out.push(st.e + ' lepas kejaran');
+  return out.join(' · ') || (r.caught ? 'tertangkap' : 'bertahan');
+}
+function topList(data, team, n) {
+  return `<div class="in-team"><b style="color:${TEAM_COL[team]}">${TEAM_NAME[team]}</b>` + ranked(data, team).slice(0, n).map((r, i) => `<div class="in-row"><i class="md ${MEDAL[i]}">${i + 1}</i><span>${esc(r.name)}</span><b>${r.pts}</b></div>`).join('') + '</div>';
+}
+function teamTable(data, team) {
+  return `<div class="team-h" style="color:${TEAM_COL[team]}">${TEAM_NAME[team]} · ${data.match.teamPts[team]} poin</div>` + ranked(data, team).map((r, i) => {
+    const c = CHAR_BY_ID[r.char] || CHARS[0];
+    return `<div class="rrow ${r.id === Game.me ? 'me' : ''}">${i < 3 ? `<i class="md ${MEDAL[i]}">${i + 1}</i>` : `<i class="md n">${i + 1}</i>`}<i class="av" style="background:${c.color}"></i><div class="rn"><b>${esc(r.name)}${r.id === Game.me ? ' (anda)' : ''}</b><small>${esc(statLine(r))}</small></div><b class="rp">${r.pts}</b></div>`;
+  }).join('');
+}
+
+// ---------- pratonton karakter 3D ----------
+const Preview = {
+  r: null, scene: null, cam: null, model: null, raf: 0, on: false, t: 0,
+  init() {
+    const cv = $('pv-canvas');
+    this.r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+    this.r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); this.r.setSize(360, 440, false);
+    this.r.outputColorSpace = THREE.SRGBColorSpace; this.r.toneMapping = THREE.ACESFilmicToneMapping;
+    this.scene = new THREE.Scene();
+    this.scene.add(new THREE.HemisphereLight(0xd8e4ff, 0x3a3050, 1.6));
+    const key = new THREE.DirectionalLight(0xfff3e0, 2.2); key.position.set(2, 4, 5); this.scene.add(key);
+    const rim = new THREE.DirectionalLight(0x7ef9ff, 1.4); rim.position.set(-3, 3, -4); this.scene.add(rim);
+    this.cam = new THREE.PerspectiveCamera(30, 360 / 440, 0.1, 50); this.cam.position.set(0, 1.05, 3.5); this.cam.lookAt(0, 0.88, 0);
+  },
+  set(c) {
+    if (!this.r) this.init();
+    if (this.model) { this.scene.remove(this.model.root); this.model.root.traverse(o => o.geometry && o.geometry.dispose()); }
+    this.model = buildHuman(c.look, false);
+    this.model.body.rotation.y = 0;   // menghadap kamera
+    this.model.arms[1].sp.rotation.x = -0.25; this.model.arms[1].sp.rotation.z = 2.45; this.model.arms[1].el.rotation.z = 0.5;
+    this.model.arms[0].sp.rotation.z = -0.16; this.model.arms[0].el.rotation.x = -0.25;
+    this.scene.add(this.model.root);
+    this.draw();
+  },
+  draw() { if (this.r && this.model) { this.model.root.rotation.y = Math.sin(this.t * 0.8) * 0.5; this.r.render(this.scene, this.cam); } },
+  start() { if (this.on) return; this.on = true; const loop = () => { if (!this.on) return; this.t += 0.016; this.draw(); this.raf = requestAnimationFrame(loop); }; loop(); },
+  stop() { this.on = false; cancelAnimationFrame(this.raf); },
 };
 
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -119,33 +205,32 @@ function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 //  Mula permainan (solo / hos)
 // =====================================================================
 function buildPlayers() {
-  const list = App.lobby.map(p => ({ ...p }));
-  const target = App.mode === 'solo' ? 4 : (App.cfg.fill ? App.cfg.players : list.length);
+  const list = App.lobby.map((p, i) => ({ ...p, team: i % 2 ? 'B' : 'A' }));
   const used = new Set(list.map(p => p.char));
   const names = BOT_NAMES.slice().sort(() => Math.random() - 0.5);
   let bi = 0;
-  while (list.length < Math.max(2, target)) {
+  const addBot = team => {
     const free = CHARS.filter(c => !used.has(c.id));
     const ch = (free.length ? free : CHARS)[Math.floor(Math.random() * (free.length || CHARS.length))];
-    used.add(ch.id);
-    list.push({ id: 'B' + bi, name: names[bi % names.length], char: ch.id, bot: true });
+    used.add(ch.id); if (used.size >= CHARS.length) used.clear();
+    list.push({ id: 'B' + bi, name: names[bi % names.length], char: ch.id, bot: true, team });
     bi++;
-  }
-  // tentukan pencari
-  let sid;
-  const mode = App.cfg.seeker;
-  if (mode === 'saya') sid = 'H';
-  else if (mode === 'sorok') { const bots = list.filter(p => p.id !== 'H'); sid = bots[Math.floor(Math.random() * bots.length)].id; }
-  else if (mode === 'bergilir') sid = list[App.round % list.length].id;
-  else sid = list[Math.floor(Math.random() * list.length)].id;
-  list.forEach(p => { p.role = p.id === sid ? 'seeker' : 'hider'; });
-  // pencari di depan, penyorok ikut giliran
+  };
+  const solo = App.mode === 'solo';
+  if (solo || App.cfg.fill) {
+    if (solo) list.forEach(p => { p.team = 'A'; });
+    for (const t of ['A', 'B']) while (list.filter(p => p.team === t).length < 5) addBot(t);
+  } else if (list.length < 2) addBot('B');
   return list;
 }
 
-function startRound() {
+function startRound(match) {
   App.ready.clear();
-  const setup = { seed: (Math.random() * 1e9) | 0, size: App.cfg.size, map: App.cfg.map, round: App.round, players: buildPlayers() };
+  const sorok = App.mode === 'solo' && App.cfg.play === 'sorok';
+  if (App.round === 0) { App.seed = (Math.random() * 1e9) | 0; App.firstHiders = sorok ? 'A' : (Math.random() < 0.5 ? 'A' : 'B'); App.players = buildPlayers(); }
+  const hidersTeam = App.round === 0 ? App.firstHiders : (App.firstHiders === 'A' ? 'B' : 'A');
+  const setup = { seed: App.seed, size: sizeN(), round: App.round, rounds: sorok ? 1 : 2, mode: App.cfg.play, diff: App.cfg.diff, hidersTeam, players: App.players, match: App.round > 0 ? match : null };
+  App.lastSetup = setup;
   if (App.mode === 'host') { Net.stopListening(); Net.send({ t: 'start', setup, cfg: App.cfg }); }
   Game.start(setup, App.cfg);
 }
@@ -162,7 +247,8 @@ Net.on({
       const name = App.lobby[i].name;
       App.lobby.splice(i, 1);
       broadcastLobby();
-      if (Game.running) { const p = Game.players.get(id); if (p && !p.caught) { Game.onCaught(id, 'Keluar', Game.elapsedSeek); Net.send({ t: 'caught', id, place: 'Keluar', at: Game.elapsedSeek }); } if (p && p.role === 'seeker') Game.endRound('hiders'); }
+      if (Game.running) Game.takeOver(id);
+      if (App.players) { const q = App.players.find(p => p.id === id); if (q) { q.bot = true; q.name += ' (bot)'; } }
       UI.toast(name + ' keluar dari bilik.');
       App.ready.delete(id);
       if (App.screen === 's-result' && Net.isHost) hostCheckReady();
@@ -183,14 +269,14 @@ Net.on({
     if (!m || typeof m !== 'object') return;
     if (Net.isHost) {
       if (m.t === 'hello') {
-        if (App.lobby.length >= App.cfg.players || Game.running) { Net.sendTo(from, { t: 'full' }); return; }
+        if (App.lobby.length >= maxHumans() || Game.running) { Net.sendTo(from, { t: 'full' }); return; }
         App.lobby = App.lobby.filter(p => p.id !== from);
         App.lobby.push({ id: from, name: String(m.name || 'Pemain').slice(0, 12), char: CHAR_BY_ID[m.char] ? m.char : 'mira' });
         Net.sendTo(from, { t: 'you', id: from });
         broadcastLobby();
         UI.renderLobby();
         Sound.init(); Sound.beep('tick');
-        if (App.lobby.length >= App.cfg.players) Net.stopListening();
+        if (App.lobby.length >= maxHumans()) Net.stopListening();
         return;
       }
       if (m.t === 'bye') { Net.handlers.left(from); return; }
@@ -203,7 +289,7 @@ Net.on({
     if (m.t === 'full') { UI.toast('Bilik dah penuh.'); return; }
     if (m.t === 'lobby') { App.lobby = m.players; App.cfg = Object.assign(App.cfg, m.cfg); if (App.screen === 's-join') UI.show('s-lobby'); if (App.screen === 's-lobby') UI.renderLobby(); return; }
     if (m.t === 'ready') { App.ready = new Set(m.ids); renderReady(); return; }
-    if (m.t === 'start') { App.ready.clear(); App.cfg = Object.assign(App.cfg, m.cfg); App.round = m.setup.round; Game.start(m.setup, App.cfg); return; }
+    if (m.t === 'start') { App.ready.clear(); App.cfg = Object.assign(App.cfg, m.cfg); App.round = m.setup.round; App.lastSetup = m.setup; Game.start(m.setup, App.cfg); return; }
     if (m.t === 'bye') { Net.handlers.lost(); return; }
     Game.onNet(from, m);
   },
@@ -227,18 +313,15 @@ bindTap('b-sound', () => { Sound.setEnabled(!Sound.enabled); soundLabel(); });
 bindTap('b-vib', () => { Vib.set(!Vib.enabled); soundLabel(); if (Vib.enabled) Vib.go(60); });
 soundLabel();
 
-$('counts').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; App.cfg.players = +b.dataset.n; UI.renderSetup(); });
+$('modes').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; App.cfg.play = b.dataset.k; localStorage.setItem('an_play', App.cfg.play); UI.renderSetup(); });
 $('conns').addEventListener('click', e => {
   const b = e.target.closest('[data-k]'); if (!b) return;
   if (b.dataset.k === 'bt' && !Net.btAvailable()) { UI.toast('Bluetooth hanya dalam app Android.'); return; }
   App.cfg.conn = b.dataset.k; UI.renderSetup();
 });
-$('maps').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; App.cfg.map = b.dataset.m; localStorage.setItem('an_map', App.cfg.map); UI.renderSetup(); });
-$('roles').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; App.cfg.seeker = b.dataset.k; UI.renderSetup(); });
-bindTap('sz-dec', () => { App.cfg.size = clamp(App.cfg.size <= 10 ? App.cfg.size - 1 : App.cfg.size - 5, 4, 60); UI.renderSetup(); });
-bindTap('sz-inc', () => { App.cfg.size = clamp(App.cfg.size < 10 ? App.cfg.size + 1 : App.cfg.size + 5, 4, 60); UI.renderSetup(); });
-$('sz-range').addEventListener('input', e => { App.cfg.size = +e.target.value; UI.renderSetup(); });
-bindTap('b-to-char', () => { App.mode = App.cfg.players === 1 ? 'solo' : 'host'; UI.renderChar(); UI.show('s-char'); });
+$('sizes').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; App.cfg.size = b.dataset.k; localStorage.setItem('an_size', App.cfg.size); UI.renderSetup(); });
+$('diffs').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; App.cfg.diff = b.dataset.k; UI.renderSetup(); });
+bindTap('b-to-char', () => { App.mode = App.cfg.play === 'kawan' ? 'host' : 'solo'; UI.renderChar(); UI.show('s-char'); });
 
 $('chars').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; App.char = b.dataset.id; localStorage.setItem('an_char', App.char); UI.renderChar(); });
 $('name').addEventListener('input', e => { App.name = e.target.value.slice(0, 12); localStorage.setItem('an_name', App.name); $('name-count').textContent = App.name.length + '/12'; });
@@ -250,10 +333,10 @@ bindTap('b-char-go', () => {
   if (App.mode === 'solo') {
     Net.close();
     App.lobby = [{ id: 'H', name: App.name, char: App.char }];
-    startRound();
+    startRound(null);
   } else if (App.mode === 'host') {
     App.lobby = [{ id: 'H', name: App.name, char: App.char }];
-    const max = App.cfg.players - 1;
+    const max = maxHumans() - 1;
     if (App.cfg.conn === 'bt') Net.hostBt(App.name, max); else Net.hostOnline(max);
     $('lobby-status').textContent = 'Membuka bilik…';
     UI.show('s-lobby'); UI.renderLobby();
@@ -277,7 +360,7 @@ bindTap('b-join-bt', () => {
 });
 
 $('fill-bots').addEventListener('change', e => { App.cfg.fill = e.target.checked; broadcastLobby(); UI.renderLobby(); });
-bindTap('b-start', () => { App.round = 0; startRound(); });
+bindTap('b-start', () => { App.round = 0; startRound(null); });
 bindTap('lobby-back', () => { Net.close(); UI.show('s-home'); });
 
 // ---------- REMATCH ----------
@@ -304,18 +387,20 @@ function hostCheckReady() {
   if (n >= total && total > 0) {
     $('res-status').textContent = 'Semua sedia! Rematch bermula…';
     clearTimeout(App._rm);
-    App._rm = setTimeout(() => { if (App.screen === 's-result') { App.round++; App.ready.clear(); startRound(); } }, 1200);
+    App._rm = setTimeout(() => { if (App.screen === 's-result') { App.round = 0; App.ready.clear(); startRound(null); } }, 1200);
   }
 }
 bindTap('b-again', () => {
-  if (App.mode === 'solo') { App.round++; startRound(); return; }
+  if (App.mode === 'solo') { App.round = 0; startRound(null); return; }
   if (App.mode === 'host') { App.ready.add('H'); hostCheckReady(); }
   else { App.ready.add(Net.myId); Net.send({ t: 'ready' }); renderReady(); }
 });
 bindTap('b-menu', () => { Game.stop(); Net.close(); UI.show('s-home'); });
 
-bindTap('b-watch', () => { Game.watching = true; Game.updateHud(); });
-bindTap('b-waitlobby', () => { Game.watching = false; Game.updateHud(); });
+bindTap('b-spec', () => { Game.specIdx++; Game.updateHud(); });
+function gfxLabel() { $('b-gfx').textContent = 'Grafik: ' + GFX_NAME[GFX.level]; }
+bindTap('b-gfx', () => { const L = ['rendah', 'sederhana', 'tinggi']; GFX.set(L[(L.indexOf(GFX.level) + 1) % 3]); gfxLabel(); UI.toast('Grafik ' + GFX_NAME[GFX.level] + (GFX.level === 'tinggi' ? ' · bayang hidup' : GFX.level === 'rendah' ? ' · paling laju' : ''), 1800); });
+gfxLabel();
 bindTap('b-pause', () => { Game.paused = true; $('m-pause').classList.add('show'); });
 bindTap('b-resume', () => { Game.paused = false; $('m-pause').classList.remove('show'); Game.last = performance.now(); });
 bindTap('b-quit', () => { $('m-pause').classList.remove('show'); Game.paused = false; Game.stop(); Net.close(); UI.show('s-home'); });
@@ -359,7 +444,7 @@ window.onAndroidBack = function () {
   const view = $('s-game');
   const looks = new Map();
   view.addEventListener('pointerdown', e => {
-    if (e.target.closest('button, .joy, .waitlobby')) return;
+    if (e.target.closest('button, .joy, .inter, .sigs')) return;
     looks.set(e.pointerId, [e.clientX, e.clientY]);
     $('look-hint').style.display = 'none';
   });
@@ -380,12 +465,17 @@ window.onAndroidBack = function () {
   run.addEventListener('pointerup', stopRun); run.addEventListener('pointercancel', stopRun); run.addEventListener('pointerleave', stopRun);
   $('b-a2').addEventListener('pointerdown', e => {
     e.preventDefault();
-    const me = Game.meP; if (!me || me.caught) return;
+    const me = Game.meP; if (!me || Game.out(me)) return;
     if (me.role === 'seeker') Game.pressJerit();
     else { me.crouch = !me.crouch; Game.updateHud(); }
   });
   $('b-power').addEventListener('pointerdown', e => { e.preventDefault(); Game.pressPower(); });
   $('b-act').addEventListener('pointerdown', e => { e.preventDefault(); Game.pressAction(); });
+  const sb = $('b-safe');
+  sb.addEventListener('pointerdown', e => { e.preventDefault(); sb.setPointerCapture(e.pointerId); Game.input.hold = true; });
+  const stopHold = () => { Game.input.hold = false; };
+  sb.addEventListener('pointerup', stopHold); sb.addEventListener('pointercancel', stopHold);
+  $('sigs').addEventListener('pointerdown', e => { const b = e.target.closest('[data-sig]'); if (!b) return; e.preventDefault(); Game.sendSignal(b.dataset.sig); });
 
   // papan kekunci (untuk uji di komputer)
   const keys = {};
@@ -400,10 +490,11 @@ window.onAndroidBack = function () {
     if (e.code === 'KeyC' || e.code === 'KeyJ') $('b-a2').dispatchEvent(new Event('pointerdown'));
     if (e.code === 'KeyQ') Game.pressPower();
     if (e.code === 'KeyE') Game.pressAction();
+    if (e.code === 'KeyF') Game.input.hold = true;
     if (e.code === 'ArrowLeft') Game.look.yaw += 0.15;
     if (e.code === 'ArrowRight') Game.look.yaw -= 0.15;
   });
-  window.addEventListener('keyup', e => { keys[e.code] = false; if (App.screen === 's-game') applyKeys(); });
+  window.addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyF') Game.input.hold = false; if (App.screen === 's-game') applyKeys(); });
 })();
 
 UI.renderSetup();

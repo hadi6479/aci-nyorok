@@ -57,6 +57,7 @@ const PROPDEF = {
   rumahmainan: { w: 1.8, d: 1.8, h: 2.1, name: 'rumah mainan', cont: 'door', inside: 'Dalam rumah mainan' },
   bangku:      { w: 1.8, d: 0.6, h: 0.85, name: 'bangku', cover: 1 },
   buaian:      { w: 2.6, d: 1.4, h: 2.2, name: 'buaian', solid: false },
+  tiang:       { w: 0.9, d: 0.9, h: 3.4, name: 'Tiang Ibu' },
 };
 
 function circleBox(cx, cz, r, bx, bz, hx, hz) {
@@ -78,7 +79,7 @@ function segBox(ax, ay, az, bx, by, bz, x0, y0, z0, x1, y1, z1) {
 const FRONT = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
 function mapSizeLabel(theme, size) {
-  if (theme === 'maze' || !THEMES[theme]) return '~' + (size * 6 + 3) + 'm';
+  if (theme === 'maze' || !THEMES[theme]) return '~' + ((size | 1) * 6 + 3) + 'm';
   if (THEMES[theme].outdoor) { const L = clamp(Math.round(14 + size * 2.2), 20, 80); return '~' + L + 'm'; }
   const div = theme === 'pasar' ? 9 : 5, rs = clamp(Math.round(size / div) + 1, 2, theme === 'pasar' ? 4 : 7);
   return rs + '×' + rs + ' bilik';
@@ -251,22 +252,68 @@ class GameMap {
 class MazeMap extends GameMap {
   constructor(seed, n) {
     super();
+    n = Math.max(7, n | 1);            // ganjil supaya ada sel tengah
     this.theme = 'maze'; this.dark = true;
     this.seed = seed; this.n = n; this.rng = mulberry32(seed);
     this.setup(2 * n + 1, BLOCK, WALL_H);
     this.cellSize = 2 * BLOCK;
     this.carve(); this.addLoops();
-    const m = Math.floor(n / 2);
-    this.spawnCells = { seeker: [m, m], hiders: [[0, 0], [n - 1, n - 1], [n - 1, 0], [0, n - 1]] };
+    const m = this.m = (n - 1) / 2;
+    this.makePlaza(m);
+    this.ensureCells();
+    const corners = [[0, 0], [n - 1, n - 1], [n - 1, 0], [0, n - 1]];
+    this.spawnCells = { seeker: [m, m], hiders: corners };
+    this.ibu = this.cellCenter(m, m);
+    // tiang di tengah plaza (pepejal)
+    this.tiang = this.addProp('tiang', this.ibu[0], this.ibu[1], 0);
     this.placeProps();
-    this.spawnSeeker = this.cellCenter(m, m);
-    this.spawnHiders = this.spawnCells.hiders.map(c => this.cellCenter(c[0], c[1]));
+    this.spawnSeeker = this.ibu;
+    this.spawnSeekers = [];
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (dx || dz) this.spawnSeekers.push(this.cellCenter(m + dx, m + dz));
+    this.spawnHiders = corners.map(c => this.cellCenter(c[0], c[1]));
+    // tengah sisi juga (untuk pasukan besar / bebas semula)
+    this.spawnHiders.push(this.cellCenter(m, 0), this.cellCenter(n - 1, m), this.cellCenter(m, n - 1), this.cellCenter(0, m));
     this.exploreTargets = [];
     const spotAt = new Map();
     for (const s of this.hideSpots) { const k = s.cell.join(); if (!spotAt.has(k)) spotAt.set(k, s); }
     for (let cz = 0; cz < n; cz++) for (let cx = 0; cx < n; cx++) {
+      if (this.inPlaza(cx, cz)) continue;
       const [x, z] = this.cellCenter(cx, cz);
       this.exploreTargets.push({ x, z, key: cx + ',' + cz, spot: spotAt.get(cx + ',' + cz) || null });
+    }
+  }
+  inPlaza(cx, cz) { return Math.abs(cx - this.m) <= 1 && Math.abs(cz - this.m) <= 1; }
+  // plaza 3x3 sel di tengah, satu pintu di tengah setiap sisi
+  makePlaza(m) {
+    const a = 2 * (m - 1) + 1, b = 2 * (m + 1) + 1, c = 2 * m + 1;
+    for (let z = a; z <= b; z++) for (let x = a; x <= b; x++) this.blocks[this.bi(x, z)] = 0;
+    for (let i = a - 1; i <= b + 1; i++) {
+      for (const [x, z] of [[i, a - 1], [i, b + 1], [a - 1, i], [b + 1, i]]) this.blocks[this.bi(x, z)] = 1;
+    }
+    for (const [x, z] of [[c, a - 1], [c, b + 1], [a - 1, c], [b + 1, c]]) this.blocks[this.bi(x, z)] = 0;
+    this.plazaBox = [(a) * BLOCK, (a) * BLOCK, (b + 1) * BLOCK, (b + 1) * BLOCK];
+  }
+  // pastikan semua sel boleh dicapai selepas plaza ditutup
+  ensureCells() {
+    const n = this.n, rng = this.rng;
+    for (let pass = 0; pass < 400; pass++) {
+      const { dist } = this.bfsFrom(this.m, this.m);
+      const bad = [];
+      for (let i = 0; i < n * n; i++) if (dist[i] < 0) bad.push(i);
+      if (!bad.length) return;
+      // buka dinding antara sel tak tercapai dan jiran tercapai (bukan dinding plaza)
+      let opened = false;
+      for (const k of bad.sort(() => rng() - 0.5)) {
+        const x = k % n, z = (k / n) | 0;
+        for (const [dx, dz] of DIRS) {
+          const nx = x + dx, nz = z + dz;
+          if (nx < 0 || nz < 0 || nx >= n || nz >= n || dist[nz * n + nx] < 0) continue;
+          if (this.inPlaza(nx, nz) || this.inPlaza(x, z)) continue;
+          this.blocks[this.bi(2 * x + 1 + dx, 2 * z + 1 + dz)] = 0; opened = true; break;
+        }
+        if (opened) break;
+      }
+      if (!opened) return;
     }
   }
   carve() {
@@ -304,8 +351,9 @@ class MazeMap extends GameMap {
   cellOf(x, z) { return [clamp(Math.floor((x / BLOCK - 1) / 2 + 0.25), 0, this.n - 1), clamp(Math.floor((z / BLOCK - 1) / 2 + 0.25), 0, this.n - 1)]; }
   openDirs(cx, cz) { const out = []; for (const [dx, dz] of DIRS) if (!this.isWallBlock(2 * cx + 1 + dx, 2 * cz + 1 + dz)) out.push([dx, dz]); return out; }
   isSpawnCell(cx, cz) {
-    const s = this.spawnCells, r = this.n < 8 ? 0 : 1;
-    if (Math.abs(cx - s.seeker[0]) <= r && Math.abs(cz - s.seeker[1]) <= r) return true;
+    const s = this.spawnCells, n = this.n, m = this.m;
+    if (Math.abs(cx - s.seeker[0]) <= 2 && Math.abs(cz - s.seeker[1]) <= 2) return true;   // plaza & pintu masuk
+    if ((cx === m && (cz === 0 || cz === n - 1)) || (cz === m && (cx === 0 || cx === n - 1))) return true;
     return s.hiders.some(h => h[0] === cx && h[1] === cz);
   }
   placeProps() {

@@ -18,16 +18,10 @@
   </svg>
   <div class="home-wrap">
     <div class="home-left">
-      <div class="kicker">SOROK-SOROK 3D · 1–4 PEMAIN</div>
+      <div class="kicker">SOROK-SOROK 3D · 5 LAWAN 5</div>
       <h1 class="logo">Aci<br>Nyorok</h1>
-      <p class="lead">Seorang Pencari, yang lain menyorok. Duduk di sebalik kotak, dengar tapak kaki makin dekat… muncul di skrin Pencari, kalah!</p>
-      <svg class="home-chars" aria-hidden="true" viewBox="0 0 300 150">
-        <ellipse cx="150" cy="142" rx="140" ry="8" fill="#0A0F24"/>
-        <g><rect x="14" y="62" width="52" height="76" rx="22" fill="#FF7A59"/><circle cx="40" cy="52" r="24" fill="#FF7A59"/><circle cx="32" cy="50" r="4.5" fill="#0F1530"/><circle cx="48" cy="50" r="4.5" fill="#0F1530"/></g>
-        <g><rect x="84" y="46" width="56" height="92" rx="24" fill="#C6F432"/><circle cx="112" cy="36" r="26" fill="#C6F432"/><rect x="94" y="27" width="36" height="11" rx="5.5" fill="#0F1530"/></g>
-        <g><rect x="160" y="56" width="56" height="82" rx="24" fill="#6EC8FF"/><circle cx="188" cy="44" r="25" fill="#6EC8FF"/><circle cx="180" cy="42" r="4.5" fill="#0F1530"/><circle cx="196" cy="42" r="4.5" fill="#0F1530"/></g>
-        <g><rect x="234" y="70" width="52" height="68" rx="22" fill="#C79BFF"/><circle cx="260" cy="60" r="23" fill="#C79BFF"/><circle cx="252" cy="58" r="4.5" fill="#0F1530"/><circle cx="268" cy="58" r="4.5" fill="#0F1530"/></g>
-      </svg>
+      <p class="lead">Dua pasukan, dua pusingan. Menyorok, menyelinap ke Tiang Ibu dan selamatkan kawan. Pencari kena kejar dan sentuh untuk tangkap!</p>
+      <img class="home-chars" src="home-chars.png" alt="">
     </div>
     <div class="home-right">
       <button class="btn primary big" id="b-play">MAIN SEKARANG</button>
@@ -37,6 +31,7 @@
         <button class="chip" id="b-sound">Bunyi: Hidup</button>
         <button class="chip" id="b-vib">Getaran: Hidup</button>
       </div>
+      <button class="chip" id="b-gfx">Grafik: Sederhana</button>
     </div>
   </div>
 </section>
@@ -44,25 +39,19 @@
 <!-- ============ SETUP PEMAIN ============ -->
 <section id="s-setup" class="screen">
   <div class="panel">
-    <div class="topbar"><button class="back" data-back="s-home" aria-label="Kembali">‹</button><div><div class="step">Langkah 1 / 2</div><h2>Berapa orang main?</h2></div></div>
+    <div class="topbar"><button class="back" data-back="s-home" aria-label="Kembali">‹</button><div><div class="step">Langkah 1 / 2</div><h2>Pilih cara main</h2></div></div>
     <div class="cols">
       <div class="col">
-        <div class="count-grid" id="counts"></div>
+        <div class="mode-grid" id="modes"></div>
         <div class="label" id="lbl-conn">SAMBUNGAN</div>
-        <div class="seg" id="conns"></div>
+        <div class="seg two" id="conns"></div>
       </div>
       <div class="col">
-        <div class="label">PILIH MAP</div>
-        <div class="map-grid" id="maps"></div>
-        <div class="label">SIAPA JADI PENCARI?</div>
-        <div class="seg" id="roles"></div>
-        <div class="label row"><span>SAIZ MAP (CUSTOM)</span><span id="size-hint" class="muted"></span></div>
-        <div class="stepper">
-          <button class="btn sq" id="sz-dec" aria-label="Kecilkan map">−</button>
-          <div class="size-val" id="size-val"></div>
-          <button class="btn sq" id="sz-inc" aria-label="Besarkan map">+</button>
-        </div>
-        <label class="slider">4<input type="range" id="sz-range" min="4" max="60" step="1" aria-label="Saiz map">60</label>
+        <div class="label">SAIZ MAZE</div>
+        <div class="seg" id="sizes"></div>
+        <div class="label" id="lbl-diff">TAHAP BOT</div>
+        <div class="seg" id="diffs"></div>
+        <div class="rules-card" id="rules-card"></div>
       </div>
     </div>
     <div class="foot">
@@ -83,15 +72,7 @@
         </label>
         <div class="preview" id="preview">
           <div class="pv-tag" id="pv-tag"></div>
-          <svg id="pv-svg" viewBox="0 0 160 200" aria-hidden="true">
-            <ellipse cx="80" cy="192" rx="60" ry="8" fill="#0F1530"/>
-            <rect id="pv-body" x="38" y="82" width="84" height="108" rx="36"/>
-            <rect x="38" y="82" width="30" height="108" rx="15" fill="#000" opacity="0.12"/>
-            <circle id="pv-head" cx="80" cy="62" r="42"/>
-            <circle cx="66" cy="58" r="7" fill="#0F1530"/><circle cx="94" cy="58" r="7" fill="#0F1530"/>
-            <circle cx="68" cy="56" r="2.5" fill="#fff"/><circle cx="96" cy="56" r="2.5" fill="#fff"/>
-            <path d="M70 78 Q80 86 90 78" stroke="#0F1530" stroke-width="4" fill="none" stroke-linecap="round"/>
-          </svg>
+          <canvas id="pv-canvas" width="360" height="440"></canvas>
         </div>
       </div>
       <div class="col">
@@ -130,7 +111,7 @@
         <div class="muted" id="lobby-status"></div>
         <label class="check" id="fill-wrap"><input type="checkbox" id="fill-bots"> Isi tempat kosong dengan bot</label>
       </div>
-      <div class="col"><div class="slots" id="slots"></div></div>
+      <div class="col"><div class="teams" id="slots"></div></div>
     </div>
     <div class="foot"><button class="btn primary" id="b-start" disabled>MULA PERMAINAN</button></div>
   </div>
@@ -143,6 +124,7 @@
     <div class="hud-tl">
       <div class="pill" id="h-count"><div class="pl-l" id="h-count-l"></div><div class="pl-n" id="h-count-n"></div><div class="dots" id="h-dots"></div></div>
       <div class="status-chip" id="h-status"></div>
+      <div class="ibu-chip" id="h-ibu"></div>
       <div class="steps" id="h-steps">
         <div class="steps-t">TAPAK KAKI</div>
         <div class="steps-bars"><i></i><i></i><i></i><i></i><i></i></div>
@@ -157,42 +139,46 @@
       <button class="icon-btn" id="b-pause" aria-label="Jeda">II</button>
       <div class="mm-wrap"><canvas id="minimap" width="240" height="240"></canvas><div class="mm-label" id="mm-label">Peta: hanya anda</div></div>
     </div>
+    <div class="mypts" id="h-mypts">0 poin</div>
+    <div class="pts-pop" id="h-pts"></div>
     <div class="caption" id="h-caption"></div>
     <div class="toast" id="h-toast"></div>
     <div class="joy" id="joy"><div class="knob" id="knob"></div></div>
     <div class="look-hint" id="look-hint">Seret di sini untuk pusing</div>
     <button class="act ctx" id="b-act"><span id="act-l">SOROK</span><small id="act-s"></small></button>
+    <button class="act safe" id="b-safe"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" class="ring-bg"/><circle cx="50" cy="50" r="44" class="ring" id="safe-ring"/></svg><span>SELAMAT</span><small id="safe-sub">tahan 3s</small></button>
+    <div class="sigs" id="sigs"><button data-sig="sini">📍 Sini!</button><button data-sig="bahaya">⚠️ Bahaya!</button><button data-sig="lari">🏃 Lari!</button></div>
     <div class="actions">
       <button class="act" id="b-run">LARI<small id="run-sub"></small></button>
       <button class="act" id="b-a2"></button>
       <button class="act big" id="b-power"><svg viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="40" class="ring-bg"/><circle cx="44" cy="44" r="40" class="ring" id="power-ring"/></svg><span id="power-name">RADAR</span><small id="power-sub">Tekan!</small></button>
     </div>
-    <button class="lobby-btn" id="b-waitlobby">Lobi</button>
-    <div class="waitlobby" id="waitlobby">
-      <div class="wl-head"><div><div class="kicker">ANDA DIJUMPAI</div><h2>Lobi menunggu</h2></div><div class="wl-time" id="wl-time">00:00</div></div>
-      <div class="muted small">Tunggu di sini sampai pusingan tamat. Lepas tu terus REMATCH.</div>
-      <div class="wl-list" id="wl-list"></div>
-      <button class="btn" id="b-watch">Tonton Pencari</button>
-    </div>
+    <div class="spec" id="spec"><div><b id="spec-t"></b><small id="spec-s"></small></div><button class="btn" id="b-spec">Tukar kamera</button></div>
+    <div class="rolecard" id="rolecard"><div class="rc-k" id="rc-k"></div><div class="rc-t" id="rc-t"></div><div class="rc-s" id="rc-s"></div></div>
+    <div class="inter" id="inter"><div class="inter-box">
+      <div class="kicker" id="in-k"></div><h2 id="in-t"></h2><div class="muted" id="in-s"></div>
+      <div class="in-score" id="in-score"></div>
+      <div class="in-next" id="in-next"></div>
+    </div></div>
     <div class="blind" id="blind"><div><div class="blind-t" id="blind-t"></div><div class="blind-n" id="blind-n"></div></div></div>
   </div>
 </section>
 
 <!-- ============ KEPUTUSAN ============ -->
 <section id="s-result" class="screen">
-  <div class="panel">
+  <div class="panel wide">
+    <div class="res-head">
+      <div><div class="kicker" id="res-kicker"></div><h2 class="res-title" id="res-title"></h2><div class="muted" id="res-sub"></div></div>
+      <div class="res-score" id="res-score"></div>
+    </div>
     <div class="cols">
-      <div class="col">
-        <div class="kicker" id="res-kicker"></div>
-        <h2 class="res-title" id="res-title"></h2>
-        <div class="muted" id="res-sub"></div>
-        <div class="res-buttons">
-          <button class="btn primary" id="b-again">REMATCH</button>
-          <button class="btn" id="b-menu">Menu</button>
-        </div>
-        <div class="muted" id="res-status"></div>
-      </div>
-      <div class="col"><div class="res-card" id="res-list"></div></div>
+      <div class="col"><div class="res-card" id="res-a"></div></div>
+      <div class="col"><div class="res-card" id="res-b"></div></div>
+    </div>
+    <div class="res-foot">
+      <div class="muted" id="res-me"></div>
+      <div class="res-buttons"><button class="btn primary" id="b-again">REMATCH</button><button class="btn" id="b-menu">Menu</button></div>
+      <div class="muted small" id="res-status"></div>
     </div>
   </div>
 </section>
@@ -207,12 +193,12 @@
 
 <div class="modal" id="m-help"><div class="modal-box scroll">
   <h2>Cara Main</h2>
-  <p><b>Pencari</b> tutup mata 20 saat. <b>Penyorok</b> lari cari tempat sorok: belakang kotak, tong, almari atau hujung lorong buntu.</p>
-  <p>Penyorok yang <b>muncul di skrin Pencari</b> (dalam pandangan, tak terhalang dinding atau barang) <b>kalah</b>.</p>
-  <p>Tekan <b>DUDUK</b> supaya kepala tak nampak dari belakang kotak. Bila tapak kaki makin kuat, Pencari makin dekat!</p>
-  <p>Pencari boleh tekan <b>JERIT</b>: semua penyorok dengar “Di mana korang haaa…?” bergema.</p>
-  <p>Setiap karakter ada <b>kuasa khas</b> (cas semula 30 saat). Hasilnya hanya nampak di <b>peta mini</b>. Peta mini biasanya hanya tunjuk diri anda.</p>
-  <p>Pencari menang jika semua dijumpai sebelum masa tamat. Penyorok menang jika masih ada yang bertahan.</p>
+  <p><b>5 lawan 5, dua pusingan.</b> Pusingan pertama satu pasukan menyorok, satu lagi mencari. Pusingan kedua peranan bertukar.</p>
+  <p><b>Penyorok:</b> 30 saat untuk lari dan menyorok. Duduk di belakang kotak, masuk almari, atau lari bila dikejar. Pencari pakai vest oren bercahaya dan lampu kepala, jadi anda boleh nampak mereka datang.</p>
+  <p><b>Tiang Ibu</b> di tengah maze dibuka selepas 45 saat. Berdiri dalam gelang dan <b>tahan SELAMAT 3 saat</b>: anda selamat dan seorang kawan yang tertangkap dibebaskan. Penyorok menang jika 3 orang selamat atau masih ada yang bertahan bila masa tamat.</p>
+  <p><b>Pencari:</b> kejar dan <b>sentuh</b> penyorok untuk tangkap. Tekan PERIKSA untuk buka almari dan tempat sorok. Jangan berdiri lama dekat Tiang Ibu: anda akan <b>silau</b> 3 saat.</p>
+  <p><b>Poin:</b> bertahan, selamat, bebaskan kawan, lepas daripada kejaran, dan tangkap. Tiga teratas setiap pasukan dapat Emas, Perak dan Gangsa.</p>
+  <p>Peta mini dikongsi: jalan yang dilalui kawan sepasukan jadi cerah. Tekan Sini, Bahaya atau Lari untuk beri isyarat.</p>
   <p class="muted">Kawalan: joystick kiri untuk jalan, seret di sebelah kanan untuk pusing kamera.</p>
   <button class="btn primary" id="b-help-close">Faham!</button>
 </div></div>
