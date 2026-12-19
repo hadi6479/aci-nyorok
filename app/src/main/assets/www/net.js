@@ -16,7 +16,7 @@ const Net = {
     try { if (this.hostConn) this.hostConn.close(); } catch (e) {}
     try { if (this.peer) this.peer.destroy(); } catch (e) {}
     try { if (this.kind === 'bt' && window.AndroidNearby) window.AndroidNearby.stop(); } catch (e) {}
-    this.peer = null; this.hostConn = null; this.kind = 'solo'; this.isHost = true; this.myId = 'H';
+    this.peer = null; this.hostConn = null; this.kind = 'solo'; this.isHost = true; this.myId = 'H'; this.connectedOk = false; this.onOpen = null;
   },
 
   // ---------- ONLINE ----------
@@ -27,7 +27,7 @@ const Net = {
     const letters = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
     this.code = Array.from({ length: 5 }, () => letters[Math.floor(Math.random() * letters.length)]).join('');
     const peer = this.peer = new Peer('acn-' + this.code, { debug: 0 });
-    peer.on('open', () => this.handlers.status('Bilik dibuka. Beri kod ' + this.code + ' kepada kawan.'));
+    peer.on('open', () => { this.handlers.status('Bilik dibuka. Beri kod ' + this.code + ' kepada kawan.'); if (this.onOpen) this.onOpen(); });
     peer.on('connection', c => {
       if (this.conns.size >= maxPeers) { c.on('open', () => { c.send({ t: 'full' }); setTimeout(() => c.close(), 300); }); return; }
       c.on('open', () => { this.conns.set(c.peer, c); this.handlers.peer(c.peer, ''); });
@@ -49,7 +49,7 @@ const Net = {
       this.myId = id;
       this.handlers.status('Menyambung ke bilik ' + code + '...');
       const c = this.hostConn = peer.connect('acn-' + code, { reliable: true });
-      c.on('open', () => this.handlers.connected());
+      c.on('open', () => { this.connectedOk = true; this.handlers.connected(); });
       c.on('data', d => this.handlers.msg('H', d));
       c.on('close', () => this.handlers.lost());
       c.on('error', () => this.handlers.lost());

@@ -25,7 +25,8 @@
     </div>
     <div class="home-right">
       <button class="btn primary big" id="b-play">MAIN SEKARANG</button>
-      <button class="btn" id="b-join">Sertai Bilik</button>
+      <button class="btn geng" id="b-geng">Geng &amp; Cari Lawan <small>online · leaderboard</small></button>
+      <div class="row2"><button class="btn" id="b-join">Sertai Bilik</button><button class="btn" id="b-lb">Leaderboard</button></div>
       <button class="btn" id="b-help">Cara Main</button>
       <div class="toggles">
         <button class="chip" id="b-sound">Bunyi: Hidup</button>
@@ -86,6 +87,40 @@
       </div>
     </div>
     <div class="foot"><button class="btn primary" id="b-char-go">MULA!</button></div>
+  </div>
+</section>
+
+<!-- ============ GENG ============ -->
+<section id="s-geng" class="screen">
+  <div class="panel">
+    <div class="topbar"><button class="back" id="geng-back" aria-label="Kembali">‹</button><div><div class="step">Main rawak dengan pemain lain · masuk leaderboard</div><h2>Geng Anda</h2></div></div>
+    <div class="cols">
+      <div class="col">
+        <div class="label">KOD GENG · KONGSI DENGAN KAWAN</div>
+        <div class="code-big" id="geng-code">…</div>
+        <div class="muted small" id="geng-hint">Kawan tekan Geng &amp; Cari Lawan, kemudian masukkan kod ini.</div>
+        <div class="code-row"><input id="geng-join-code" maxlength="5" placeholder="KOD" autocomplete="off" autocapitalize="characters"><button class="btn" id="b-geng-join">MASUK GENG</button></div>
+        <div class="muted" id="geng-status"></div>
+      </div>
+      <div class="col">
+        <div class="label">AHLI GENG (MAKS 5) · SATU PASUKAN</div>
+        <div class="slots one" id="geng-members"></div>
+        <button class="btn" id="b-geng-char">Tukar nama / karakter</button>
+      </div>
+    </div>
+    <div class="foot">
+      <button class="btn primary big" id="b-findmatch">CARI LAWAN</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ LEADERBOARD ============ -->
+<section id="s-lb" class="screen">
+  <div class="panel narrow">
+    <div class="topbar"><button class="back" data-back="s-home" aria-label="Kembali">‹</button><div><div class="step" id="lb-reset"></div><h2>Leaderboard</h2></div></div>
+    <div class="seg" id="lb-tabs"><button data-p="d" class="on">Harian</button><button data-p="w">Mingguan</button><button data-p="m">Bulanan</button></div>
+    <div class="lb-list" id="lb-list"></div>
+    <div class="muted small center">Hanya perlawanan Cari Lawan (rawak) dikira.</div>
   </div>
 </section>
 
@@ -213,6 +248,10 @@
 <script src="world.js"></script>
 <script src="net.js"></script>
 <script src="game.js"></script>
+<script src="lib/firebase-app-compat.js"></script>
+<script src="lib/firebase-auth-compat.js"></script>
+<script src="lib/firebase-database-compat.js"></script>
+<script src="online.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>

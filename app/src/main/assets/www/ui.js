@@ -15,7 +15,21 @@ const PLAYS = [
   ['sorok', 'Sorok dari Bot', 'Anda menyorok · bot mencari'],
   ['kawan', 'Bilik Kawan', 'Kod bilik atau Bluetooth'],
 ];
-function maxHumans() { return App.cfg.conn === 'bt' ? 4 : 10; }
+function maxHumans() { return App.cfg.play === 'rawak' ? 10 : App.cfg.conn === 'bt' ? 4 : 10; }
+// pasukan: ahli geng yang sama sentiasa satu pasukan; selain itu berselang-seli
+function assignTeams(list) {
+  const out = list.map(p => ({ ...p }));
+  if (!out.some(p => p.pc)) { out.forEach((p, i) => { p.team = i % 2 ? 'B' : 'A'; }); return out; }
+  const groups = new Map();
+  out.forEach((p, i) => { const k = p.pc || '_' + i; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); });
+  const n = { A: 0, B: 0 };
+  [...groups.values()].sort((a, b) => b.length - a.length).forEach(g => {
+    let t = n.A <= n.B ? 'A' : 'B';
+    if (n[t] + g.length > 5) t = t === 'A' ? 'B' : 'A';
+    g.forEach(p => { if (n[t] >= 5) t = t === 'A' ? 'B' : 'A'; p.team = t; n[t]++; });
+  });
+  return out;
+}
 function sizeN() { return (MAP_SIZES.find(m => m[0] === App.cfg.size) || MAP_SIZES[1])[2]; }
 
 const UI = {
@@ -52,7 +66,7 @@ const UI = {
     $('bar-si').style.width = c.si + '%'; $('bar-si').style.background = c.color;
     $('chars').innerHTML = CHARS.map(ch => `<button class="char" data-id="${ch.id}" style="border-color:${ch.id === App.char ? ch.color : ''}"><i class="cdot" style="background:${ch.look.hair};box-shadow:0 0 0 4px ${ch.look.shirt}"></i>${ch.name}</button>`).join('');
     $('name').value = App.name; $('name-count').textContent = App.name.length + '/12';
-    $('b-char-go').textContent = App.mode === 'solo' ? 'MULA!' : App.mode === 'host' ? 'CIPTA BILIK' : 'SETERUSNYA';
+    $('b-char-go').textContent = App.mode === 'geng' ? 'SIMPAN' : App.mode === 'solo' ? 'MULA!' : App.mode === 'host' ? 'CIPTA BILIK' : 'SETERUSNYA';
     $('char-step').textContent = App.mode === 'join' ? 'Sertai bilik · pilih karakter' : 'Langkah 2 / 2';
     Preview.set(c);
   },
@@ -67,7 +81,7 @@ const UI = {
     $('fill-wrap').style.display = host ? 'flex' : 'none';
     $('fill-bots').checked = App.cfg.fill;
     const teams = { A: [], B: [] };
-    App.lobby.forEach((p, i) => teams[i % 2 ? 'B' : 'A'].push(p));
+    assignTeams(App.lobby).forEach(p => teams[p.team].push(p));
     const col = t => {
       const rows = [];
       for (let i = 0; i < 5; i++) {
@@ -80,9 +94,11 @@ const UI = {
     $('slots').innerHTML = col('A') + col('B');
     const humans = App.lobby.length;
     const ok = humans >= 2 || (App.cfg.fill && humans >= 1);
-    $('b-start').style.display = host ? 'block' : 'none';
+    const rawak = App.cfg.play === 'rawak';
+    $('b-start').style.display = host && !rawak ? 'block' : 'none';
+    if (rawak) { $('fill-wrap').style.display = 'none'; $('lobby-code').style.display = 'none'; $('lobby-kind').textContent = 'Cari Lawan · ' + (host ? 'telefon anda jadi hos' : 'menunggu hos'); }
     $('b-start').disabled = !ok;
-    $('lobby-title').textContent = humans >= max ? 'Bilik penuh!' : 'Menunggu pemain (' + humans + '/' + max + ')';
+    $('lobby-title').textContent = humans >= max ? 'Bilik penuh!' : (rawak ? 'Mencari pemain (' : 'Menunggu pemain (') + humans + '/' + max + ')';
   },
 
   // ---------- PERMAINAN ----------
@@ -139,6 +155,13 @@ const UI = {
     const myPts = data.match.pts[Game.me] || 0;
     $('res-me').textContent = 'Poin anda: ' + myPts + (data.topSeeker === Game.me ? ' · Pencari terbaik (+' + PTS.topSeeker + ')' : '');
     $('b-again').disabled = false;
+    if (data.match && App.lastSetup && App.lastSetup.mode === 'rawak') {
+      $('b-again').textContent = 'CARI LAWAN LAGI';
+      $('res-status').textContent = 'Menghantar poin ke leaderboard…';
+      if (!data._sent) { data._sent = true; Online.submit(myPts).then(() => { $('res-status').textContent = 'Poin masuk leaderboard harian, mingguan dan bulanan.'; }).catch(() => { $('res-status').textContent = 'Gagal hantar poin (semak internet).'; }); }
+      Net.close();
+      return;
+    }
     $('b-again').textContent = 'REMATCH';
     $('res-status').textContent = App.mode === 'solo' ? '' : 'Tekan REMATCH. Perlawanan baru mula bila semua sedia.';
     if (App.mode !== 'solo') renderReady();
@@ -205,7 +228,7 @@ function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 //  Mula permainan (solo / hos)
 // =====================================================================
 function buildPlayers() {
-  const list = App.lobby.map((p, i) => ({ ...p, team: i % 2 ? 'B' : 'A' }));
+  const list = assignTeams(App.lobby);
   const used = new Set(list.map(p => p.char));
   const names = BOT_NAMES.slice().sort(() => Math.random() - 0.5);
   let bi = 0;
@@ -257,13 +280,14 @@ Net.on({
   },
   connected() {
     $('join-status').textContent = 'Bersambung! Menunggu hos…';
-    Net.send({ t: 'hello', name: App.name, char: App.char });
+    Net.send({ t: 'hello', name: App.name, char: App.char, pc: App.cfg.play === 'rawak' ? Online.partyCode : '' });
   },
   lost() {
     if (App.mode !== 'join') return;
     Game.stop();
     UI.toast('Sambungan dengan hos terputus.', 3500);
-    Net.close(); UI.show('s-home');
+    Net.close();
+    if (App.cfg.play === 'rawak' && Online.party) Online.backToGeng(true); else UI.show('s-home');
   },
   msg(from, m) {
     if (!m || typeof m !== 'object') return;
@@ -271,7 +295,7 @@ Net.on({
       if (m.t === 'hello') {
         if (App.lobby.length >= maxHumans() || Game.running) { Net.sendTo(from, { t: 'full' }); return; }
         App.lobby = App.lobby.filter(p => p.id !== from);
-        App.lobby.push({ id: from, name: String(m.name || 'Pemain').slice(0, 12), char: CHAR_BY_ID[m.char] ? m.char : 'mira' });
+        App.lobby.push({ id: from, name: String(m.name || 'Pemain').slice(0, 12), char: CHAR_BY_ID[m.char] ? m.char : 'mira', pc: String(m.pc || '').slice(0, 5) });
         Net.sendTo(from, { t: 'you', id: from });
         broadcastLobby();
         UI.renderLobby();
@@ -289,7 +313,7 @@ Net.on({
     if (m.t === 'full') { UI.toast('Bilik dah penuh.'); return; }
     if (m.t === 'lobby') { App.lobby = m.players; App.cfg = Object.assign(App.cfg, m.cfg); if (App.screen === 's-join') UI.show('s-lobby'); if (App.screen === 's-lobby') UI.renderLobby(); return; }
     if (m.t === 'ready') { App.ready = new Set(m.ids); renderReady(); return; }
-    if (m.t === 'start') { App.ready.clear(); App.cfg = Object.assign(App.cfg, m.cfg); App.round = m.setup.round; App.lastSetup = m.setup; Game.start(m.setup, App.cfg); return; }
+    if (m.t === 'start') { clearTimeout(Online._joinT); App.ready.clear(); App.cfg = Object.assign(App.cfg, m.cfg); App.round = m.setup.round; App.lastSetup = m.setup; Game.start(m.setup, App.cfg); return; }
     if (m.t === 'bye') { Net.handlers.lost(); return; }
     Game.onNet(from, m);
   },
@@ -301,12 +325,12 @@ function broadcastLobby() { if (Net.isHost && Net.kind !== 'solo') Net.send({ t:
 // =====================================================================
 function bindTap(id, fn) { $(id).addEventListener('click', e => { Sound.init(); fn(e); }); }
 
-bindTap('b-play', () => { App.mode = 'solo'; UI.renderSetup(); UI.show('s-setup'); });
-bindTap('b-join', () => { App.mode = 'join'; UI.renderChar(); UI.show('s-char'); });
+bindTap('b-play', () => { App.mode = 'solo'; if (!PLAYS.some(p => p[0] === App.cfg.play)) App.cfg.play = localStorage.getItem('an_play') || 'solo5'; UI.renderSetup(); UI.show('s-setup'); });
+bindTap('b-join', () => { App.mode = 'join'; App.cfg.play = 'kawan'; UI.renderChar(); UI.show('s-char'); });
 bindTap('b-help', () => $('m-help').classList.add('show'));
 bindTap('b-help-close', () => $('m-help').classList.remove('show'));
 document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => UI.show(b.dataset.back)));
-bindTap('char-back', () => UI.show(App.mode === 'join' ? 's-home' : 's-setup'));
+bindTap('char-back', () => UI.show(App.mode === 'geng' ? 's-geng' : App.mode === 'join' ? 's-home' : 's-setup'));
 
 function soundLabel() { $('b-sound').textContent = 'Bunyi: ' + (Sound.enabled ? 'Hidup' : 'Mati'); $('b-vib').textContent = 'Getaran: ' + (Vib.enabled ? 'Hidup' : 'Mati'); }
 bindTap('b-sound', () => { Sound.setEnabled(!Sound.enabled); soundLabel(); });
@@ -330,6 +354,7 @@ bindTap('b-char-go', () => {
   App.name = ($('name').value.trim() || 'Pemain').slice(0, 12);
   localStorage.setItem('an_name', App.name);
   App.round = 0;
+  if (App.mode === 'geng') { Online.updateMe(); UI.show('s-geng'); UI.renderGeng(); return; }
   if (App.mode === 'solo') {
     Net.close();
     App.lobby = [{ id: 'H', name: App.name, char: App.char }];
@@ -361,7 +386,7 @@ bindTap('b-join-bt', () => {
 
 $('fill-bots').addEventListener('change', e => { App.cfg.fill = e.target.checked; broadcastLobby(); UI.renderLobby(); });
 bindTap('b-start', () => { App.round = 0; startRound(null); });
-bindTap('lobby-back', () => { Net.close(); UI.show('s-home'); });
+bindTap('lobby-back', () => { if (App.cfg.play === 'rawak' && Online.party) { Online.cancelSearch(); Online.backToGeng(true); return; } Net.close(); UI.show('s-home'); });
 
 // ---------- REMATCH ----------
 // Solo: terus mula. Berbilang pemain: setiap orang tekan REMATCH; bila semua sedia, hos mula pusingan baru.
@@ -391,11 +416,12 @@ function hostCheckReady() {
   }
 }
 bindTap('b-again', () => {
+  if (App.lastSetup && App.lastSetup.mode === 'rawak') { Online.backToGeng(true); return; }
   if (App.mode === 'solo') { App.round = 0; startRound(null); return; }
   if (App.mode === 'host') { App.ready.add('H'); hostCheckReady(); }
   else { App.ready.add(Net.myId); Net.send({ t: 'ready' }); renderReady(); }
 });
-bindTap('b-menu', () => { Game.stop(); Net.close(); UI.show('s-home'); });
+bindTap('b-menu', () => { Game.stop(); Net.close(); if (App.lastSetup && App.lastSetup.mode === 'rawak') Online.backToGeng(true).then(() => { Online.leaveParty(); UI.show('s-home'); }); else UI.show('s-home'); });
 
 bindTap('b-spec', () => { Game.specIdx++; Game.updateHud(); });
 function gfxLabel() { $('b-gfx').textContent = 'Grafik: ' + GFX_NAME[GFX.level]; }
@@ -405,6 +431,61 @@ bindTap('b-pause', () => { Game.paused = true; $('m-pause').classList.add('show'
 bindTap('b-resume', () => { Game.paused = false; $('m-pause').classList.remove('show'); Game.last = performance.now(); });
 bindTap('b-quit', () => { $('m-pause').classList.remove('show'); Game.paused = false; Game.stop(); Net.close(); UI.show('s-home'); });
 
+// =====================================================================
+//  Geng & Leaderboard
+// =====================================================================
+UI.renderGeng = function () {
+  if (App.screen !== 's-geng') return;
+  const p = Online.party, lead = Online.isLeader();
+  $('geng-code').textContent = Online.partyCode || '…';
+  const mem = p && p.members ? Object.entries(p.members).sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0)) : [];
+  const rows = [];
+  for (let i = 0; i < 5; i++) {
+    const e = mem[i];
+    if (e) { const [uid, m] = e; const c = CHAR_BY_ID[m.char] || CHARS[0]; rows.push(`<div class="slot"><div class="av" style="background:${c.color}"></div><div><b>${esc(m.name || 'Pemain')}${p.leader === uid ? '<span class="lead-tag">KETUA</span>' : ''}</b><small>${c.name}${uid === Online.uid ? ' · anda' : ''}</small></div></div>`); }
+    else rows.push(`<div class="slot empty">Tempat kosong · jemput kawan</div>`);
+  }
+  $('geng-members').innerHTML = rows.join('');
+  const st = p ? p.state : '';
+  const fb = $('b-findmatch');
+  if (!p) { fb.textContent = 'MENYAMBUNG…'; fb.disabled = true; }
+  else if (st === 'queue' || st === 'match') { fb.textContent = lead ? 'BATAL CARI' : 'KETUA SEDANG CARI LAWAN…'; fb.disabled = !lead; fb.classList.add('searching'); }
+  else { fb.textContent = lead ? 'CARI LAWAN (' + mem.length + '/5)' : 'MENUNGGU KETUA TEKAN CARI LAWAN'; fb.disabled = !lead; fb.classList.remove('searching'); }
+  $('geng-status').textContent = st === 'queue' ? 'Mencari perlawanan rawak…' : st === 'match' ? 'Perlawanan dijumpai! Menyambung…' : mem.length < 5 ? 'Tempat kosong dalam pasukan akan diisi pemain rawak atau bot.' : 'Geng penuh!';
+};
+async function openGeng() {
+  UI.show('s-geng'); UI.renderGeng();
+  $('geng-status').textContent = 'Menyambung ke server…';
+  try { if (!Online.partyCode) await Online.createParty(); UI.renderGeng(); }
+  catch (e) { $('geng-status').textContent = 'Gagal sambung: ' + (e.message || e) + '. Semak internet.'; }
+}
+bindTap('b-geng', () => { App.cfg.play = 'rawak'; openGeng(); });
+bindTap('geng-back', () => { Online.leaveParty(); UI.show('s-home'); });
+bindTap('b-geng-join', async () => {
+  const code = $('geng-join-code').value.trim().toUpperCase();
+  if (code.length !== 5) { $('geng-status').textContent = 'Kod geng ada 5 huruf.'; return; }
+  $('geng-status').textContent = 'Masuk geng ' + code + '…';
+  try { await Online.joinParty(code); $('geng-join-code').value = ''; UI.renderGeng(); }
+  catch (e) { $('geng-status').textContent = e.message || String(e); }
+});
+bindTap('b-findmatch', () => {
+  const st = Online.party && Online.party.state;
+  if (st === 'queue' || st === 'match') Online.cancelSearch(); else Online.findMatch();
+});
+bindTap('b-geng-char', () => { App.mode = 'geng'; UI.renderChar(); UI.show('s-char'); });
+
+const LB = { per: 'd' };
+async function renderLb() {
+  $('lb-reset').textContent = 'Reset dalam ' + Online.resetIn(LB.per) + ' (waktu Malaysia)';
+  $('lb-list').innerHTML = '<div class="muted center">Memuatkan…</div>';
+  try {
+    const rows = await Online.top(LB.per);
+    $('lb-list').innerHTML = rows.length ? rows.map((r, i) => `<div class="lb-row ${r.uid === Online.uid ? 'me' : ''}"><span class="rk">${i < 3 ? `<i class="md ${MEDAL[i]}">${i + 1}</i>` : i + 1}</span><b>${esc(r.name)}${r.uid === Online.uid ? ' (anda)' : ''}</b><span class="pt">${r.pts}</span></div>`).join('') : '<div class="muted center">Belum ada sesiapa. Jadi yang pertama!</div>';
+  } catch (e) { $('lb-list').innerHTML = '<div class="muted center">Gagal memuatkan. Semak internet.</div>'; }
+}
+bindTap('b-lb', () => { UI.show('s-lb'); renderLb(); });
+$('lb-tabs').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; LB.per = b.dataset.p; [...$('lb-tabs').children].forEach(x => x.classList.toggle('on', x === b)); renderLb(); });
+
 window.onAndroidBack = function () {
   if ($('m-help').classList.contains('show')) { $('m-help').classList.remove('show'); return; }
   if ($('m-pause').classList.contains('show')) { $('b-resume').click(); return; }
@@ -413,7 +494,9 @@ window.onAndroidBack = function () {
     case 's-setup': UI.show('s-home'); break;
     case 's-char': $('char-back').click(); break;
     case 's-join': UI.show('s-char'); break;
-    case 's-lobby': Net.close(); UI.show('s-home'); break;
+    case 's-lobby': $('lobby-back').click(); break;
+    case 's-geng': $('geng-back').click(); break;
+    case 's-lb': UI.show('s-home'); break;
     case 's-result': $('b-menu').click(); break;
   }
 };

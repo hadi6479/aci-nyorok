@@ -268,3 +268,17 @@ body.role-hider .role { color: #7CF5B0; }
   .rc-t { font-size: 34px; } .res-title { font-size: 30px; }
   .sigs { bottom: calc(5vh + 132px); } .sigs button { min-height: 30px; }
 }
+
+/* geng & leaderboard */
+.btn.geng { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; background: #2FD3A8; border-color: #2FD3A8; color: #0F1530; font-family: 'Baloo2', sans-serif; font-size: 19px; }
+.btn.geng small { font-family: system-ui, sans-serif; font-size: 11px; font-weight: 600; opacity: .8; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.slots.one { grid-template-columns: 1fr; }
+.slot .lead-tag { font-size: 11px; color: #FFD166; font-weight: 800; margin-left: 6px; }
+.lb-list { display: flex; flex-direction: column; gap: 6px; flex: 1; overflow-y: auto; }
+.lb-row { display: flex; align-items: center; gap: 10px; background: var(--bg2); border-radius: 12px; padding: 8px 12px; }
+.lb-row.me { background: rgba(198,244,50,.14); border: 2px solid var(--lime); }
+.lb-row .rk { width: 30px; font-family: 'Baloo2', sans-serif; font-size: 18px; color: var(--muted); text-align: center; }
+.lb-row b { flex: 1; } .lb-row .pt { font-family: 'Baloo2', sans-serif; font-size: 20px; color: #FFD166; }
+.searching { animation: pulse30 1.2s infinite; }
+#s-geng .slots.one { gap: 6px; } #s-geng .slot { min-height: 42px; padding: 4px 10px; } #s-geng .code-big { font-size: 52px; }
